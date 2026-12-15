@@ -308,6 +308,10 @@ def app_selection(run=_run_quiet) -> tuple[str | None, bool | None]:
     return name, (None if k is None else k.returncode == 0)
 
 
+def _key_names(cfg: Config, key_vendor: str) -> str:
+    return " or ".join(cfg.key_envs.get(key_vendor, [])) or f"a {key_vendor} key"
+
+
 def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bool | None) -> list[str]:
     """Plain words: the selected model, and whether its key is available. Never a key value."""
     lines = []
@@ -315,7 +319,7 @@ def selected_key_report(cfg: Config, app_provider: str | None, app_key_saved: bo
     if key_vendor is None:
         lines.append(f"Selected model: {cfg.provider} (needs no key)")
     else:
-        env = " or ".join(cfg.key_envs.get(key_vendor, [])) or f"a {key_vendor} key"
+        env = _key_names(cfg, key_vendor)
         src = cfg.api_key_source(key_vendor)
         lines.append(
             f"Selected model: {cfg.provider}. Its key {env} is "
@@ -396,27 +400,33 @@ def doctor_fixes(
         )
     vendor, _ = split_spec(cfg.provider)
     usable = bool(key_vendors) or bool(local_up)
+    key_vendor = _key_vendor(cfg.provider)
+    env = _key_names(cfg, key_vendor) if key_vendor else ""
+    missing = ""
+    if key_vendor and not cfg.api_key_source(key_vendor):
+        missing = f"The configured model {cfg.provider} needs {env}. Set the key in your environment"
+    advice = ""
+    if missing and env != "OPENROUTER_API_KEY":
+        advice = f"{missing}. Other options: "
+
     if not usable and sys.platform == "win32":
         fixes.append(
-            "No model is reachable. Set $env:OPENROUTER_API_KEY in PowerShell or start Ollama. "
+            f"No model is reachable. {advice}Set $env:OPENROUTER_API_KEY in PowerShell or start Ollama. "
             "For an offline demo run freefall run --provider fake:demo --text hi"
         )
     elif not usable:
         fixes.append(
-            "No model is reachable: no API key in the environment and no local server running. Pick one: "
+            f"No model is reachable. {advice or 'Pick one: '}"
             "export OPENROUTER_API_KEY=... (one key, many models), start Ollama (ollama serve), or "
             "use your ChatGPT plan: install the Codex CLI, run codex login, then --provider chatgpt:. "
             "Using the app instead? Paste the key in Freefall.app > Settings > Models; the app hands it "
             "only to the brain it starts, not to this terminal. To try it with no model at all: "
             "freefall run --provider fake:demo --text hi"
         )
-    elif not _vendor_has_key(cfg, cfg.provider):
-        env = KEY_ENV_FOR.get(vendor, f"the {vendor} key")
+    elif missing:
         alt = next((DEFAULT_PING_MODELS[v] for v in DEFAULT_PING_MODELS if v in key_vendors), None)
         hint = f", or use a model you have a key for: --provider {alt}" if alt else ""
-        fixes.append(
-            f"The configured model {cfg.provider} needs {env}, which is not set. Set {env} in your environment{hint}."
-        )
+        fixes.append(f"{missing}{hint}.")
     elif vendor in LOCAL_SERVERS and vendor not in local_up:
         name, start = LOCAL_SERVERS[vendor]
         try:
