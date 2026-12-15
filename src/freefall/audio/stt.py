@@ -4,6 +4,7 @@
   groq:<model>        any OpenAI-compatible transcription endpoint via base_urls
   openai-compatible:<model>  a local or self-hosted server; the key is optional
   gemini:<model>      Google Gemini generateContent with inline WAV audio
+  gigaam:v4           local Russian/English speech via sherpa-onnx
   fake:<text>         returns fixed text (tests)
 """
 from __future__ import annotations
@@ -132,6 +133,12 @@ class FakeSTT:
 
 def make_stt(spec: str, config: Config) -> STT:
     vendor, model = split_spec(spec)
+    if vendor == "gigaam":
+        from .gigaam import GigaAM
+
+        if model != "v4":
+            raise ValueError("supported local STT: gigaam:v4")
+        return GigaAM()
     if vendor == "fake":
         return FakeSTT(model)
     if vendor in {"openai", "groq", "openai-compatible"}:

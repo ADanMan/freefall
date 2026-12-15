@@ -1,4 +1,4 @@
-"""Instant commands: a small English grammar matched before any model call.
+"""Instant commands: a small grammar matched before any model call.
 
     open <app or folder>       -> open "<name>"
     scroll up|down [N]         -> scroll X Y 0 DY   (N notches of 3 lines, default 3)
@@ -31,6 +31,20 @@ NOTCH_PX = 120  # one scroll notch: 3 lines of 40 px in screenshot space
 DEFAULT_NOTCHES = 3
 MAX_NOTCHES = 30
 MAX_OPEN_CHARS = 60
+
+# Whole phrases only. Never translate a dictation payload or part of a task.
+_RU_NAVIGATION = {
+    "следующая вкладка": "next tab",
+    "предыдущая вкладка": "previous tab",
+    "прокрути вверх": "scroll up",
+    "прокрути вниз": "scroll down",
+    "увеличь масштаб": "zoom in",
+    "уменьши масштаб": "zoom out",
+}
+
+
+def russian_navigation(text: str) -> str | None:
+    return _RU_NAVIGATION.get(text.strip().rstrip(" .!").lower())
 
 # Words that make a phrase a task for the model rather than an instant command.
 _TASKY = re.compile(r"\b(and|then|in|into|on|onto|to|with|for|from|at|about|after|before|until|so|that|which|if)\b|[,;:!?]", re.I)
@@ -94,6 +108,7 @@ def match(text: str, *, last_scroll: tuple[float, int, int] | None = None, now: 
     s = _clean(text)
     if not s:
         return None
+    s = russian_navigation(s) or s
     low = s.lower()
     verb, _, rest = s.partition(" ")
     verb = verb.lower()

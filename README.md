@@ -122,6 +122,37 @@ freefall run --voice-file hello.wav --provider gemini:gemini-3.1-flash-lite
 freefall replay runs/                                                  # timing table of the last run
 ```
 
+### Local Russian and English speech (planner)
+
+Use the [GigaAM v4](https://huggingface.co/ai-sage/GigaAM-v4) bilingual RNN-T
+[sherpa-onnx export](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models)
+on CPU. In your activated environment, install the optional runtime and download
+the model once. The following commands use macOS tools:
+
+```bash
+pip install -e ".[gigaam,voice]"
+name=sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28
+mkdir -p "$HOME/.cache/freefall"
+curl -fL "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$name.tar.bz2" -o "$name.tar.bz2"
+echo "e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23  $name.tar.bz2" | shasum -a 256 -c - &&
+  tar -xjf "$name.tar.bz2" -C "$HOME/.cache/freefall"
+export FREEFALL_GIGAAM_DIR="$HOME/.cache/freefall/$name"
+export FREEFALL_STT=gigaam:v4
+freefall run --dry-run --voice --decider local
+```
+
+For WAV input use `--voice-file hello.wav` instead of `--voice` and omit the
+`voice` extra. Set the same environment variables on the brain process for
+push-to-talk. The default model directory is `~/.cache/freefall/gigaam-v4`.
+It must contain `encoder.int8.onnx`, `decoder.onnx`, `joiner.onnx` and `tokens.txt`.
+The first request loads the weights. CLI partials decode the accumulated audio
+and push-to-talk decodes once on release.
+
+Try “Открой календарь”. In the client, exact phrases such as “Следующая вкладка”
+and “Прокрути вниз” use the existing instant commands. Speech recognition runs
+locally without a key. Your planner and decider may still receive text and
+screen context. Live mode uses its own audio provider.
+
 ## Live mode (preview)
 
 Live mode keeps one realtime multimodal model connected: it hears you continuously, sees the screen as it changes (about one frame per second while you talk, fewer when idle) and acts through tool calls while you are still speaking. It is separate from the `--live` flag, which only turns off dry-run.

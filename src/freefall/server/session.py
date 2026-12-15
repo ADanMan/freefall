@@ -65,6 +65,7 @@ class Session:
         self.serial = 0
         self.pending = {}
         self.audio = bytearray()
+        self._stt = None
         self.job = None
         self.current = None
         self.stopping = False
@@ -262,7 +263,9 @@ class Session:
 
     async def listen(self, pcm):
         try:
-            text = await make_stt(self.cfg.stt, self.cfg).transcribe(pcm, 24000)
+            if self._stt is None:
+                self._stt = make_stt(self.cfg.stt, self.cfg)
+            text = await self._stt.transcribe(pcm, 24000)
             if text.strip() and not self.guard_tripped():
                 await self.start(text)
         except Exception as exc:

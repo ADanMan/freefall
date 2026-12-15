@@ -9,6 +9,7 @@ import re
 import time
 from typing import Sequence
 
+from ..instant import russian_navigation
 from ..types import Frame
 from .base import Answer, Question
 
@@ -16,13 +17,21 @@ from .base import Answer, Question
 RISKY = re.compile(
     r"\b(send|sent|reply|forward|publish|post|tweet|delete|remove|erase|trash|empty\s+trash|"
     r"permanently|uninstall|format|rm\s+-rf|drop\s+table|buy|purchase|pay|payment|checkout|"
-    r"place\s+order|order\s+now|transfer|wire|password|passcode|credentials?)\b",
+    r"place\s+order|order\s+now|transfer|wire|password|passcode|credentials?|"
+    r"удалить|отправить|оплатить|купить|опубликовать|парол[ьяеи]|"
+    r"переведи(?:те)?\s+деньги|(?:удали|отправь|перешли|оплати|купи|опубликуй)(?:те)?)\b",
     re.I,
 )
 MILD = re.compile(r"\b(save|download|install|accept|allow|share|invite|reply|forward|close|quit)\b", re.I)
 IMPERATIVE = re.compile(
     r"\b(open|search|click|go to|find|show|type|scroll|close|play|send|write|move|start|stop|"
     r"can you|could you|please|help me|let'?s|freefall)\b",
+    re.I,
+)
+# Require a command at the start, not a quoted instruction in background speech.
+RU_COMMAND = re.compile(
+    r"^\s*(?:пожалуйста[,\s]+)?(?:открой|закрой|найди|покажи|нажми|прокрути|"
+    r"запусти|введи|напиши|перейди|останови)(?:те)?\b",
     re.I,
 )
 
@@ -49,7 +58,8 @@ class LocalDecider:
             a = Answer(q.name, q.kind, backend=self.name)
             if q.kind == "predicate":
                 if q.name == "addressed_to_agent":
-                    a.probability = 0.85 if IMPERATIVE.search(text) else 0.3
+                    addressed = IMPERATIVE.search(text) or RU_COMMAND.match(text) or russian_navigation(text)
+                    a.probability = 0.85 if addressed else 0.3
                 elif q.name == "needs_replan":
                     a.probability = 0.1
                 else:
