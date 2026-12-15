@@ -56,11 +56,12 @@ def test_bilingual_session_loads_once_off_loop(model_dir, monkeypatch):
     async def run():
         session = Session(Config(stt="gigaam:v4"))
         session.start = AsyncMock()
-        await session.listen(bytes(4800))
-        await session.listen(bytes(9600))
+        await session.listen(b"\x10\x20" * 2400)
+        await session.listen(b"\x10\x20" * 4800)
         assert session.last_error is None
         assert [c.args[0] for c in session.start.await_args_list] == [
-            "Открой календарь.", "Open Calendar.",
+            "Открой календарь.",
+            "Open Calendar.",
         ]
 
     asyncio.run(run())
@@ -78,16 +79,19 @@ def test_empty_and_malformed_pcm(model_dir):
             asyncio.run(stt.transcribe(pcm, rate))
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("Открой календарь и покажи встречи на завтра.", True),
-    ("Пожалуйста, найдите GitHub Desktop.", True),
-    ("Следующая вкладка.", True),
-    ("Не открывай календарь.", False),
-    ("Она сказала: открой календарь.", False),
-    ("Встретимся завтра.", False),
-])
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Открой календарь и покажи встречи на завтра.", True),
+        ("Пожалуйста, найдите GitHub Desktop.", True),
+        ("Следующая вкладка.", True),
+        ("Не открывай календарь.", False),
+        ("Она сказала: открой календарь.", False),
+        ("Встретимся завтра.", False),
+    ],
+)
 def test_russian_addressing(text, expected):
-    answer, = asyncio.run(LocalDecider().decide([addressed_to_agent()], text=text))
+    (answer,) = asyncio.run(LocalDecider().decide([addressed_to_agent()], text=text))
     assert (answer.probability >= 0.5) is expected
 
 

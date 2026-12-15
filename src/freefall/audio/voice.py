@@ -7,9 +7,11 @@ addressed to the agent with p >= `act_threshold`, `on_intent(partial)` fires
 and the brain can start. The final transcript is delivered later through
 `on_final` so the brain can correct course.
 """
+
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from dataclasses import dataclass, field
 from typing import AsyncIterator, Awaitable, Callable
@@ -17,6 +19,8 @@ from typing import AsyncIterator, Awaitable, Callable
 from ..decide import base as dq
 from ..decide.base import Decider
 from .stt import STT
+from .stream import Recording
+from .utterance import clean_transcript
 from .vad import EnergyVAD
 
 INTENT_COMPLETE = dq.Question(
@@ -32,12 +36,36 @@ INTENT_COMPLETE = dq.Question(
 
 @dataclass
 class VoiceEvent:
-    kind: str  # partial | intent | final | ignored
+    kind: str  # partial | intent | final | ignored | stt_error
     text: str
     t: float  # seconds since pipeline start
     probability: float | None = None
     stt_ms: float = 0.0
     decide_ms: float = 0.0
+
+
+class TranscriptionFailed(RuntimeError):
+    """Speech was heard but could not be transcribed: not the same as silence
+    or speech meant for someone else (public issue #166)."""
+
+
+def stt_failure_reason(exc: BaseException) -> str:
+    """A short reason for a failed transcription: a status code or the kind of
+    failure, never the provider's response text."""
+    import httpx
+
+    if isinstance(exc, httpx.TimeoutException):
+        return "timed out"
+    if isinstance(exc, httpx.ConnectError):
+        return "no server answered"
+    if isinstance(exc, httpx.TransportError):
+        return "network error"
+    text = str(exc)
+    if m := re.search(r"\bHTTP (\d{3})\b", text):
+        return f"HTTP {m.group(1)}"
+    if "no API key" in text:
+        return "no API key"
+    return type(exc).__name__
 
 
 @dataclass
@@ -48,6 +76,8 @@ class VoicePipeline:
     act_threshold: float = 0.7
     min_words_for_intent: int = 4
     events: list[VoiceEvent] = field(default_factory=list)
+    # Reasons of the final transcriptions that failed (stt_failure_reason).
+    stt_failures: list[str] = field(default_factory=list)
     on_intent: Callable[[str], Awaitable[None] | None] | None = None
     on_final: Callable[[str], Awaitable[None] | None] | None = None
 
@@ -82,12 +112,27 @@ class VoicePipeline:
         self._fired = False
         pending: asyncio.Task | None = None
         pending_fired = False
+        recording: Recording | None = None
+        stream_fed = 0
+        callbacks = set()
+        pre = []
+        active = False
+        active_bytes = 0
+
+        def callback_done(task):
+            callbacks.discard(task)
+            if not task.cancelled():
+                task.exception()
 
         async def partial(pcm: bytes, rate: int) -> None:
             nonlocal pending_fired
             t0 = time.perf_counter()
             try:
-                text = await self.stt.transcribe(pcm, rate)
+                if recording is not None:
+                    text = await recording.snapshot()
+                else:
+                    text = await self.stt.transcribe(pcm, rate)
+                text = clean_transcript(text)
             except Exception:
                 return
             stt_ms = (time.perf_counter() - t0) * 1000
@@ -100,10 +145,12 @@ class VoicePipeline:
                 self._fired = True
                 pending_fired = True
                 self.events.append(VoiceEvent("intent", text, time.monotonic() - start, p, stt_ms, dms))
-                await self._emit(self.on_intent, text)
+                callback = asyncio.create_task(self._emit(self.on_intent, text))
+                callbacks.add(callback)
+                callback.add_done_callback(callback_done)
 
         async def finish_utterance(pcm: bytes, rate: int) -> None:
-            nonlocal pending
+            nonlocal pending, recording, stream_fed
             # Stop unpublished partials. An intent callback that already
             # started may need the final transcript before it can return.
             if pending is not None and not pending_fired:
@@ -113,43 +160,115 @@ class VoicePipeline:
                     pending.cancel()
                     await asyncio.gather(pending, return_exceptions=True)
                 pending = None
-            await self._final(pcm, rate, start)
+            if recording is not None:
+                current, recording = recording, None
+                try:
+                    tail = pcm[stream_fed:]
+                    if tail:
+                        current.push(tail)
+                    try:
+                        text = await current.finish()
+                    finally:
+                        await current.close()
+                    await self._final_text(clean_transcript(text), start, 0.0)
+                except Exception as exc:
+                    reason = stt_failure_reason(exc)
+                    self.stt_failures.append(reason)
+                    self.events.append(VoiceEvent("stt_error", reason, time.monotonic() - start))
+                finally:
+                    stream_fed = 0
+            else:
+                await self._final(pcm, rate, start)
             self._fired = False
 
         try:
             async for pcm, rate in chunks:
+                if type(rate) is not int or rate <= 0 or len(pcm) % 2:
+                    raise ValueError("invalid PCM16 or sample rate")
                 if vad is None:
                     vad = EnergyVAD(rate=rate)
-                for ev in vad.feed(pcm):
-                    if ev.kind == "start":
-                        last_partial = time.monotonic()
-                        self._fired = False
-                    elif ev.kind == "speech":
-                        if time.monotonic() - last_partial >= self.partial_every_s and (pending is None or pending.done()):
+                elif rate != vad.rate:
+                    raise ValueError("sample rate changed during voice input")
+                max_bytes = int(vad.rate * 2 * vad.max_utterance_s)
+                # VAD's pre-roll is ten chunks. Bound each chunk as well as
+                # active audio so a file-sized input cannot defeat its cap.
+                offset = 0
+                while offset < len(pcm):
+                    room = max_bytes - active_bytes if active else max_bytes
+                    size = min(len(pcm) - offset, max(2, max_bytes // 20 * 2), room)
+                    piece = pcm[offset : offset + size]
+                    offset += size
+                    if not active:
+                        pre = (pre + [piece])[-10:]
+                    for ev in vad.feed(piece):
+                        if ev.kind == "start":
                             last_partial = time.monotonic()
-                            pending_fired = False
-                            pending = asyncio.create_task(partial(ev.pcm, rate))
-                    elif ev.kind == "end":
-                        await finish_utterance(ev.pcm, rate)
+                            self._fired = False
+                            opening = b"".join(pre)
+                            active, active_bytes = True, len(opening)
+                            recording = (
+                                Recording(self.stt, rate, max_bytes=max_bytes)
+                                if hasattr(self.stt, "create_stream")
+                                else None
+                            )
+                            stream_fed = 0
+                            if recording is not None:
+                                recording.push(opening)
+                                stream_fed = len(opening)
+                        elif ev.kind == "speech":
+                            active_bytes = len(ev.pcm)
+                            if recording is not None:
+                                new_audio = ev.pcm[stream_fed:]
+                                if new_audio:
+                                    recording.push(new_audio)
+                                    stream_fed = len(ev.pcm)
+                            if time.monotonic() - last_partial >= self.partial_every_s and (
+                                pending is None or pending.done()
+                            ):
+                                last_partial = time.monotonic()
+                                pending_fired = False
+                                pending = asyncio.create_task(partial(ev.pcm, rate))
+                        elif ev.kind == "end":
+                            await finish_utterance(ev.pcm, rate)
+                            active, active_bytes, pre = False, 0, []
+                    if active and active_bytes >= max_bytes:
+                        for ev in vad.flush():
+                            await finish_utterance(ev.pcm, rate)
+                        vad = EnergyVAD(rate=rate)
+                        active, active_bytes, pre = False, 0, []
             if vad is not None:
                 for ev in vad.flush():
                     await finish_utterance(ev.pcm, rate)
             if pending is not None:
                 await pending
+            if callbacks:
+                await asyncio.gather(*tuple(callbacks), return_exceptions=True)
             return self.events
         finally:
             if pending is not None:
                 pending.cancel()
                 await asyncio.gather(pending, return_exceptions=True)
+            for callback in callbacks:
+                if not callback.done():
+                    callback.cancel()
+            if callbacks:
+                await asyncio.gather(*tuple(callbacks), return_exceptions=True)
+            if recording is not None:
+                await recording.close()
 
     async def _final(self, pcm: bytes, rate: int, start: float) -> None:
         t0 = time.perf_counter()
         try:
-            text = await self.stt.transcribe(pcm, rate)
+            text = clean_transcript(await self.stt.transcribe(pcm, rate))
         except Exception as exc:
-            self.events.append(VoiceEvent("ignored", f"stt failed: {exc}", time.monotonic() - start))
+            reason = stt_failure_reason(exc)
+            self.stt_failures.append(reason)
+            self.events.append(VoiceEvent("stt_error", reason, time.monotonic() - start))
             return
         stt_ms = (time.perf_counter() - t0) * 1000
+        await self._final_text(text, start, stt_ms)
+
+    async def _final_text(self, text: str, start: float, stt_ms: float) -> None:
         if not text:
             return
         fired = self._fired
