@@ -96,3 +96,28 @@ def test_stop_after_audio_end_before_listen_starts_closes_recording(monkeypatch)
         assert not session._recording_cleanup
 
     asyncio.run(run())
+
+
+def test_busy_audio_end_discards_stream_before_next_utterance(monkeypatch):
+    async def run():
+        session = Session(Config())
+        session.cfg.stt = "gigaam:v4-stream"
+        stt = FakeSTT()
+        monkeypatch.setattr("freefall.server.session.make_stt", lambda *_args: stt)
+        busy = asyncio.get_running_loop().create_future()
+        session.transcription = busy
+        session.media(HEADER.pack(2, 0.0, 1) + b"\x10\x20" * 100)
+        await session.receive(json.dumps({"type": "input.audio.end", "data": {}}))
+        assert not session.audio
+        assert session._recording is None
+        await asyncio.gather(*tuple(session._recording_cleanup))
+        assert stt.streams[0].closed
+        busy.set_result(None)
+        next_pcm = b"\x30\x40" * 100
+        session.media(HEADER.pack(2, 0.1, 2) + next_pcm)
+        recording, session._recording = session._recording, None
+        assert len(stt.streams) == 2
+        await recording.finish()
+        assert stt.streams[1].parts == [next_pcm]
+
+    asyncio.run(run())

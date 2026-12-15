@@ -10,6 +10,8 @@
                            only when DeepSeek is the model, see cli.serve_notes)
   gigaam:v4               local offline GigaAM v4 RNN-T via sherpa-onnx
   gigaam:v4-stream        local stateful GigaAM v4 RNN-T via ONNX Runtime
+  parakeet:v3, canary:180m-flash, whisper:small, whisper:turbo
+                           a speech model on this computer, no key (audio/local_speech.py)
   fake:<text>             returns fixed text (tests)
 
 `stt_language` (config, `--stt-language`) is an ISO 639-1 code such as "es"
@@ -32,6 +34,7 @@ import httpx
 
 from ..config import Config, split_spec
 from ..providers._http import _safe_error_text, client
+from .local_speech import LocalTranscription, is_local
 
 LOCAL_VENDOR = "whisper-local"
 LOCAL_RATE = 16000  # what Whisper models take; resampling here keeps the server simple
@@ -352,11 +355,11 @@ class FakeSTT:
 
 
 def voice_stays_local(config: Config) -> bool:
-    """True when speech-to-text stays local (Whisper loopback or GigaAM).
+    """True for local speech models, GigaAM or the loopback Whisper server.
 
     Live mode streams the microphone to its model and is refused in that case.
     """
-    return split_spec(config.stt)[0] in {LOCAL_VENDOR, "gigaam"}
+    return split_spec(config.stt)[0] in {LOCAL_VENDOR, "gigaam"} or is_local(config.stt)
 
 
 def make_stt(spec: str, config: Config) -> STT:
@@ -380,6 +383,8 @@ def make_stt(spec: str, config: Config) -> STT:
         return OpenAITranscription(model, config.api_key(vendor), config.base_url(vendor), vendor, language)
     if vendor == "deepseek":
         return DeepSeekTranscription(config.api_key("deepseek"), config.base_url("deepseek"))
+    if is_local(spec):
+        return LocalTranscription(spec)
     if vendor == "gemini":
         return GeminiTranscription(model, config.api_key("gemini"), config.base_url("gemini"), language)
     raise ValueError(f"unknown STT {spec!r}")

@@ -74,7 +74,7 @@ from ws_test_server import socket_dir, ws_connection
     ],
 )
 def test_grammar_matches(text, kind, extra):
-    m = instant.match(text, platform="macos")
+    m = instant.match(text, platform="macos")  # cmd zoom; ctrl off macOS (test_platform.py)
     assert m is not None and m.kind == kind
     for k, v in extra.items():
         assert getattr(m, k) == v
