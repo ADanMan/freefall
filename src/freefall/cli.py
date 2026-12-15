@@ -498,15 +498,13 @@ def voice_check(cfg: Config, probe=None) -> tuple[str, str | None]:
     if vendor != LOCAL_VENDOR:
         where = "sent to " + (cfg.base_url(vendor) or vendor)
         key = _key_vendor(cfg.stt)
-        missing = key is not None and cfg.api_key(key) is None
-        line = f"{cfg.stt}, audio is {where}{lang}" + (" (key missing)" if missing else "")
-        fix = None
-        if missing:
-            fix = (
-                f"Voice uses {cfg.stt}, which needs {KEY_ENV_FOR.get(key, 'a ' + key + ' key')}. Set it, or keep "
+        line = f"{cfg.stt}, audio is {where}{lang}"
+        if key is not None and cfg.api_key_source(key) is None:
+            return line + " (key missing)", (
+                f"Voice uses {cfg.stt}, which needs {_key_names(cfg, key)}. Set one of the listed variables, or keep "
                 "the voice on this Mac with a local Whisper server: --stt whisper-local (README: Voice that stays on your Mac)."
             )
-        return line, fix
+        return line, None
     base = cfg.base_url_unchecked(LOCAL_VENDOR)
     status = asyncio.run((probe or probe_local)(base))
     line = f"{cfg.stt}, audio stays on this Mac: {status}{lang}"
