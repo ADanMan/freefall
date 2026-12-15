@@ -38,6 +38,8 @@ _RU_NAVIGATION = {
     "предыдущая вкладка": "previous tab",
     "прокрути вверх": "scroll up",
     "прокрути вниз": "scroll down",
+    "прокрутим вверх": "scroll up",
+    "прокрутим вниз": "scroll down",
     "увеличь масштаб": "zoom in",
     "уменьши масштаб": "zoom out",
 }

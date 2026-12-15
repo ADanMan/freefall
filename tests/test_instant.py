@@ -38,6 +38,8 @@ from freefall.server.session import HEADER
         ("Предыдущая вкладка!", "press", dict(keys=("control", "shift", "tab"))),
         ("Прокрути вверх", "scroll", dict(dy=-360)),
         ("Прокрути вниз.", "scroll", dict(dy=360)),
+        ("Прокрутим вверх.", "scroll", dict(dy=-360)),
+        ("Прокрутим вниз.", "scroll", dict(dy=360)),
         ("Увеличь масштаб", "press", dict(keys=("cmd", "="))),
         ("Уменьши масштаб", "press", dict(keys=("cmd", "-"))),
         ('type "Следующая вкладка"', "type", dict(text="Следующая вкладка")),
