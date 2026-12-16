@@ -32,7 +32,7 @@ def stop(*_):
 signal.signal(signal.SIGTERM, stop)
 (state / f"{role}.ready").touch()
 if role == "client" and os.environ.get("TEST_EXIT"):
-    (state / "client.input").write_text(sys.stdin.read())
+    (state / "client.input").write_text(sys.stdin.read() if sys.stdin is not None else "")
     sys.exit(int(os.environ["TEST_EXIT"]))
 signal.pause()
 """
@@ -89,4 +89,16 @@ def test_apprun_preserves_client_input_and_exit_status(appdir):
     )
     assert result.returncode == 23
     assert (appdir / "client.input").read_text() == "synthetic prompt\n"
+    assert (appdir / "brain.stopped").exists()
+
+
+def test_apprun_runs_when_stdin_is_closed(appdir):
+    result = subprocess.run(
+        ["/bin/sh", "-c", 'exec 0<&-; exec "$1"', "test", appdir / "AppRun"],
+        env={**os.environ, "TEST_APPDIR": str(appdir), "TEST_EXIT": "23"},
+        capture_output=True,
+        timeout=5,
+    )
+    assert result.returncode == 23, result.stderr.decode()
+    assert (appdir / "client.input").read_text() == ""
     assert (appdir / "brain.stopped").exists()
