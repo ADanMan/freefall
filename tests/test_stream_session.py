@@ -1,6 +1,7 @@
 import asyncio
 import json
 import struct
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -39,6 +40,32 @@ class FakeSTT:
 
     async def transcribe(self, pcm, rate):
         raise AssertionError("stream mode must not fall back to full-buffer transcription")
+
+
+def test_stream_decodes_before_release_but_only_dispatches_final_app_name(monkeypatch):
+    async def run():
+        session = Session(Config(stt="gigaam:v4-stream"))
+        session.start = AsyncMock()
+        received = asyncio.Event()
+
+        async def feed(self, pcm, *, final=False):
+            if final:
+                return "Открой в браузере гитап десктоп."
+            received.set()
+            return "Открой в браузере гит"
+
+        monkeypatch.setattr(FakeStream, "feed", feed)
+        monkeypatch.setattr("freefall.server.session.make_stt", lambda *_args: FakeSTT())
+        monkeypatch.setattr("freefall.server.session.heard_speech", lambda *_args: True)
+        session.media(HEADER.pack(2, 0.0, 1) + bytes(4800))
+        await asyncio.wait_for(received.wait(), 2)
+        session.start.assert_not_awaited()
+        await session.receive(json.dumps({"type": "input.audio.end", "data": {}}))
+        await session.transcription
+        session.start.assert_awaited_once_with("Открой в браузере GitHub Desktop.", user=True)
+        await session.stop(notify=False)
+
+    asyncio.run(run())
 
 
 def test_session_owns_a_recording_wrapper_and_finishes_one_utterance(monkeypatch):
