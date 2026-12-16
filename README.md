@@ -354,14 +354,16 @@ Run `freefall serve` with the app connected and the MCP server drives the app th
 | `ollama:<model>`, `lmstudio:<model>`, `vllm:<model>`, `openai-compatible:<model>` | local or self-hosted servers |
 | `chatgpt:` or `chatgpt:<model>` | your ChatGPT plan, no API key: runs the Codex CLI you installed and signed in with (`codex login`), locked down (no shell, apps, web search or MCP servers, read-only, ephemeral) to one tool that returns command lines. In the app: Settings > Models > Use my ChatGPT plan |
 
-If a local Ollama model reports `ReadTimeout` while loading or processing a screen, you can increase the wait for response data from the default 60 seconds. Add this to the brain's `config.toml` (usually `~/.config/freefall/config.toml`):
+If a local Ollama model reports `ReadTimeout` while loading or processing a screen, you can increase the default 60-second wait for response data. For example, set these values in the brain's `config.toml` (usually `~/.config/freefall/config.toml`):
 
 ```toml
+max_seconds = 240
+
 [ollama]
-read_timeout_s = 90
+read_timeout_s = 180
 ```
 
-This applies to loopback Ollama endpoints. The brain's `max_seconds` and the Linux and Windows clients' `--seconds` still limit task duration.
+`read_timeout_s` applies to loopback Ollama endpoints. `max_seconds` is a top-level setting that limits the whole task across model turns. When you raise the read timeout, allow enough time for the full task in both the brain and the client. For this example, pass `--seconds 240` to the Linux or Windows client. Longer tasks may need larger values for both task limits.
 
 Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `structured:<provider string>` (JSON answers from any provider above), `jev` (TypeSafe), `jev:openrouter:typesafe/jev-1.14` (Jev through OpenRouter's Decisions API, same OpenRouter key as the planner), `nemotron` (NVIDIA Nemotron 3.5 Decision 8B on your own vLLM or SGLang server, no key, text only: frames are not sent, the safety gate keeps its offline check as a floor, a malformed or empty reply asks instead of running, and Live mode's `check` tool and MCP `decide` do not work; `FREEFALL_NEMOTRON_BASE_URL`, default `http://127.0.0.1:8000/v1`), `local` (offline heuristics, used when no key is set).
 
