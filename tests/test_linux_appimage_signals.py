@@ -40,7 +40,9 @@ signal.pause()
 
 @pytest.fixture
 def appdir(tmp_path):
-    shutil.copy2(APP_RUN, tmp_path / "AppRun")
+    wrapper = tmp_path / "AppRun"
+    shutil.copyfile(APP_RUN, wrapper)
+    wrapper.chmod(0o755)  # Match the packaging script's install mode.
     (tmp_path / "child.py").write_text(CHILD)
     command = f"exec {shlex.quote(sys.executable)} {shlex.quote(str(tmp_path / 'child.py'))}"
     for name, script in (
@@ -60,7 +62,7 @@ def test_apprun_stops_its_children_on_signal(appdir, signum, startup):
     env = {**os.environ, "TEST_APPDIR": str(appdir)}
     if startup:
         env["TEST_STARTUP"] = "1"
-    process = subprocess.Popen([appdir / "AppRun"], env=env, start_new_session=True)
+    process = subprocess.Popen([appdir / "AppRun", "--text", "fixture"], env=env, start_new_session=True)
     try:
         ready = appdir / ("brain.ready" if startup else "client.ready")
         deadline = time.monotonic() + 5
@@ -81,7 +83,7 @@ def test_apprun_stops_its_children_on_signal(appdir, signum, startup):
 
 def test_apprun_preserves_client_input_and_exit_status(appdir):
     result = subprocess.run(
-        [appdir / "AppRun"],
+        [appdir / "AppRun", "--text", "fixture"],
         env={**os.environ, "TEST_APPDIR": str(appdir), "TEST_EXIT": "23"},
         input="synthetic prompt\n",
         text=True,
@@ -94,7 +96,7 @@ def test_apprun_preserves_client_input_and_exit_status(appdir):
 
 def test_apprun_runs_when_stdin_is_closed(appdir):
     result = subprocess.run(
-        ["/bin/sh", "-c", 'exec 0<&-; exec "$1"', "test", appdir / "AppRun"],
+        ["/bin/sh", "-c", 'exec 0<&-; exec "$@"', "test", appdir / "AppRun", "--text", "fixture"],
         env={**os.environ, "TEST_APPDIR": str(appdir), "TEST_EXIT": "23"},
         capture_output=True,
         timeout=5,
