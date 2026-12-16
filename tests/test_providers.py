@@ -118,14 +118,16 @@ def test_openrouter_and_compatible(mock, monkeypatch):
 @pytest.mark.parametrize(
     ("vendor", "url", "setting", "read"),
     [
-        ("ollama", "http://localhost:11434/v1", "", 60.0),
+        ("ollama", "http://localhost:11434/v1", "", None),
         ("ollama", "http://127.0.0.1:9999/v1", "[ollama]\nread_timeout_s = 90\n", 90.0),
         ("openai-compatible", "http://[::1]:11434/v1", "[ollama]\nread_timeout_s = 90.5\n", 90.5),
-        ("ollama", "https://ollama.example.invalid/v1", "[ollama]\nread_timeout_s = 90\n", 60.0),
-        ("vllm", "http://localhost:8000/v1", "[ollama]\nread_timeout_s = 90\n", 60.0),
+        ("ollama", "https://ollama.example.invalid/v1", "[ollama]\nread_timeout_s = 90\n", None),
+        ("vllm", "http://localhost:8000/v1", "[ollama]\nread_timeout_s = 90\n", None),
     ],
 )
 def test_ollama_read_timeout(mock, monkeypatch, tmp_path, vendor, url, setting, read):
+    pooled = {"connect": 11.0, "read": 75.0, "write": 25.0, "pool": 4.0}
+    monkeypatch.setattr(_http, "DEFAULT_TIMEOUT", httpx.Timeout(**pooled))
     seen = mock(lambda _: sse([{"choices": [{"delta": {"content": "done\n"}}]}]))
     monkeypatch.delenv(f"FREEFALL_{vendor.upper().replace('-', '_')}_BASE_URL", raising=False)
     path = tmp_path / "config.toml"
@@ -133,8 +135,8 @@ def test_ollama_read_timeout(mock, monkeypatch, tmp_path, vendor, url, setting, 
     provider = get_provider(f"{vendor}:demo", load_config(path))
 
     assert collect(provider) == ["done\n"]
-    assert seen[0].extensions["timeout"] == {"connect": 10.0, "read": read, "write": 30.0, "pool": 10.0}
-    assert _http.client().timeout.read == 60.0
+    assert seen[0].extensions["timeout"] == {**pooled, "read": pooled["read"] if read is None else read}
+    assert _http.client().timeout.as_dict() == pooled
 
 
 def test_deepseek_stream(mock, monkeypatch):
