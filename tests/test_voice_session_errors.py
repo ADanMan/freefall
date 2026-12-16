@@ -8,7 +8,7 @@ import pytest
 
 from freefall.audio import local_speech, stt
 from freefall.config import Config
-from freefall.server.session import Session
+from freefall.server.session import HEADER, Session
 
 SPEECH = b"\x00\x10\x00\xf0" * 80
 
@@ -84,10 +84,15 @@ def test_local_whisper_connection_error_does_not_show_the_address(session, monke
     session.emit.assert_awaited_once_with("error", code="audio", message="No local Whisper server. See Settings.")
 
 
-def test_local_whisper_distinguishes_a_malformed_answer_from_silence(session, monkeypatch):
+@pytest.mark.parametrize(("early_mode", "failed_attempts"), [("off", 1), ("on", 2)])
+def test_local_whisper_distinguishes_a_malformed_answer_from_silence(session, monkeypatch, early_mode, failed_attempts):
     session.cfg.stt = "whisper-local"
+    session.cfg.stt_early = early_mode
     session.start = AsyncMock()
-    answers = iter([{"text": False}, {"text": "  "}, {"text": "try again"}])
+    answers = iter([{"text": False}] * failed_attempts + [{"text": "  "}] * failed_attempts + [{"text": "try again"}])
+    # Follow voiced audio with 300 ms of quiet so the early recognizer can
+    # start before release. A malformed or blank early reply triggers a retry.
+    pcm = SPEECH * 24 + b"\0\0" * 7200
 
     def respond(_request):
         return httpx.Response(200, json=next(answers))
@@ -96,19 +101,25 @@ def test_local_whisper_distinguishes_a_malformed_answer_from_silence(session, mo
         stt.LocalWhisper, "_client", lambda _: httpx.AsyncClient(transport=httpx.MockTransport(respond))
     )
 
+    async def record(seq):
+        await session.receive(HEADER.pack(2, 0.1, seq) + pcm)
+        await session.receive('{"type": "input.audio.end", "data": {}}')
+        await session.transcription
+
     async def run():
-        await session.listen(SPEECH)
+        await record(1)
         session.emit.assert_awaited_once_with("error", code="audio", message="Local Whisper answer unreadable.")
         session.start.assert_not_awaited()
 
         session.emit.reset_mock()
-        await session.listen(SPEECH)
+        await record(2)
         session.emit.assert_awaited_once_with("error", code="audio", message="No speech heard")
         session.start.assert_not_awaited()
 
-        await session.listen(SPEECH)
+        await record(3)
         session.start.assert_awaited_once()
         assert session.start.await_args.args[0] == "try again"
+        assert next(answers, None) is None
 
     asyncio.run(run())
 
