@@ -183,6 +183,7 @@ class VoicePipeline:
                 pending = None
             if recording is not None:
                 current, recording = recording, None
+                t0 = time.perf_counter()
                 try:
                     tail = pcm[stream_fed:]
                     if tail:
@@ -191,11 +192,13 @@ class VoicePipeline:
                         text = await current.finish()
                     finally:
                         await current.close()
-                    await self._final_text(clean_transcript(text), start, 0.0)
                 except Exception as exc:
                     reason = stt_failure_reason(exc)
                     self.stt_failures.append(reason)
                     self.events.append(VoiceEvent("stt_error", reason, time.monotonic() - start))
+                else:
+                    # Incremental decode overlapped capture. Report the remaining wait.
+                    await self._final_text(clean_transcript(text), start, (time.perf_counter() - t0) * 1000)
                 finally:
                     stream_fed = 0
             else:

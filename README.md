@@ -201,10 +201,11 @@ freefall serve --stt gigaam:v4-stream --decider local
 ```
 
 Offline tests cover chunk ordering, cancellation, cache and final-flush
-contracts against fake ONNX sessions.
-Real-weight recognition quality and NumPy frontend parity still need a speech
-smoke test against this export before production use. These checks do not
-establish accuracy for mixed Russian/English names.
+contracts against fake ONNX sessions. A Windows CPU smoke test with the
+640 ms export produced the same final text when feeding three synthetic
+Russian, English and mixed recordings in 480-sample chunks, 4096-sample
+chunks or one buffer each. This small check does not measure live accuracy
+or Apple Silicon latency.
 
 For Russian voice commands, Freefall resolves known app names in the final
 transcript before dispatch. For example, “Открой гитхаб дисктоп” targets
