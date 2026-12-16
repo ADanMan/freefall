@@ -644,17 +644,17 @@ def cmd_doctor(args) -> int:
     if "signed in with ChatGPT" in plan_line:
         up.add("chatgpt")  # the user's ChatGPT plan is a usable model with no key
     fixes = doctor_fixes(perms, keys, up, cfg, _host_app())
-    if dict(local).get("ollama", "").endswith(OLLAMA_MODEL_NOT_LISTED):
-        fixes.append(
-            f"Ollama did not list the configured model {cfg.provider}. "
-            "Run ollama list to check the name and tag. Select a listed model or pull the one you want."
-        )
     if point_fix:
         fixes.append(point_fix)
     if voice_fix:
         fixes.append(voice_fix)
     if plan_fix:
         fixes.append(plan_fix)
+    if dict(local).get("ollama", "").endswith(OLLAMA_MODEL_NOT_LISTED):
+        fixes.append(
+            f"Ollama did not list the configured model {cfg.provider}. "
+            "Run ollama list to check the name and tag. Select a listed model or pull the one you want."
+        )
     for note in doctor_notes(cfg):
         print(f"\nNote: {note}")
     if not fixes:
