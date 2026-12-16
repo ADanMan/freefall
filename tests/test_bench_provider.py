@@ -10,12 +10,16 @@ from freefall.capture import displays
 from freefall.providers import _http
 
 
-@pytest.mark.parametrize("status", [200, 503])
-def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, status):
+@pytest.mark.parametrize(
+    ("statuses", "exit_code"),
+    [((200, 200), 0), ((503, 503), 1), ((503, 200), 1)],
+)
+def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statuses, exit_code):
     def no_display(*args):
         pytest.fail("provider benchmark tried to open a display")
 
     def reply(request):
+        status = statuses[len(requests)]
         requests.append(json.loads(request.content))
         if status == 503:
             return httpx.Response(503, text="provider unavailable")
@@ -42,10 +46,11 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
         ]
     )
 
-    assert code == (0 if status == 200 else 1)
+    assert code == exit_code
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == len(requests) == 2
-    assert all("first token" in line if status == 200 else "HTTP 503" in line for line in lines)
+    for line, status in zip(lines, statuses, strict=True):
+        assert ("first token" if status == 200 else "HTTP 503") in line
     assert all(
         request["messages"] == [{"role": "user", "content": "Reply with the single word: ok"}] for request in requests
     )
