@@ -111,6 +111,19 @@ def test_doctor_checks_the_configured_ollama_model(monkeypatch, capsys, tmp_path
         assert "All good" in out
 
 
+@pytest.mark.parametrize("unusable", [{}, None, {"id": ""}, {"id": "  "}])
+@pytest.mark.parametrize("listed", ["fixture:latest", "fixture:8b"])
+def test_doctor_checks_ollama_override_with_a_malformed_sibling(monkeypatch, capsys, tmp_path, unusable, listed):
+    monkeypatch.setenv("FREEFALL_PROVIDER", "ollama:fixture:8b")
+    response = httpx.Response(200, json={"data": [{"id": listed}, unusable]})
+    out = _doctor(monkeypatch, capsys, tmp_path, "lmstudio:other", _only("ollama", response))
+    if listed == "fixture:8b":
+        assert "All good" in out
+    else:
+        assert "All good" not in out
+        assert "Ollama did not list the configured model ollama:fixture:8b" in out
+
+
 def test_doctor_fix_names_the_server_and_another_local_one(monkeypatch):
     _clear_keys(monkeypatch)
     fixes = doctor_fixes(ALL_OK, set(), {"lmstudio"}, Config(provider="ollama:llama3", decider="local"))

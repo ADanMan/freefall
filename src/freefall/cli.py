@@ -227,8 +227,13 @@ def _local_server_status(r, url: str, *, ollama_model: str = "") -> str:
     if not isinstance(data, list):
         return f"unexpected response ({url})"
     status = f"reachable at {url} ({len(data)} models)"
-    if ollama_model and data and all(isinstance(item, dict) and isinstance(item.get("id"), str) for item in data):
-        if _ollama_model_name(ollama_model) not in {_ollama_model_name(item["id"]) for item in data}:
+    if ollama_model:
+        listed_models = {
+            _ollama_model_name(item["id"])
+            for item in data
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"].strip()
+        }
+        if listed_models and _ollama_model_name(ollama_model) not in listed_models:
             status += OLLAMA_MODEL_NOT_LISTED
     return status
 
