@@ -490,6 +490,8 @@ ollama = "OLLAMA_API_KEY"
 
 Replace the example URL with your gateway URL. Set the key in the environment of the process that starts the brain. The TOML value is the variable name. This lets `openai-compatible:<model>` use its own `OPENAI_COMPATIBLE_API_KEY`. For a gateway on another host, use HTTPS.
 
+If you already store the key for this Ollama gateway in `OPENAI_COMPATIBLE_API_KEY`, you can use `ollama = "OPENAI_COMPATIBLE_API_KEY"` under `[keys]`.
+
 **What leaves my Mac?** Your whole screen while Freefall runs (or one app's windows in Private mode), your voice while you hold the talk shortcut (⌃Space by default) or while Live is on, and the text of the app you are using, sent to the providers you picked. See [What leaves your computer](#what-leaves-your-computer). There is no telemetry. Pick a local model if nothing should leave the machine.
 
 **Will it take over my mouse?** Only in Drive mode, which you have to allow in Settings. Dry-run posts nothing, and Background acts in your apps while your pointer stays put. Esc twice stops everything in every mode.
