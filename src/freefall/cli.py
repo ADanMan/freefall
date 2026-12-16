@@ -1158,6 +1158,9 @@ def cmd_replay(args) -> int:
 
 # ----------------------------------------------------------------------- bench
 def cmd_bench(args) -> int:
+    if args.target == "live" and sys.platform == "win32":
+        print("bench live requires the macOS app", file=sys.stderr)
+        return 2
     if args.target == "provider":
         if not args.provider:
             print("bench provider requires --provider VENDOR:MODEL", file=sys.stderr)
@@ -1173,9 +1176,6 @@ def cmd_bench(args) -> int:
             if not ok:
                 exit_code = 1
         return exit_code
-    if args.target == "live" and sys.platform == "win32":
-        print("bench live requires the macOS app", file=sys.stderr)
-        return 2
     if args.target == "live":
         from .bench_live import bench_live
 
