@@ -108,7 +108,11 @@ def test_local_whisper_distinguishes_a_malformed_answer_from_silence(session, mo
 
     async def run():
         await record(1)
-        session.emit.assert_awaited_once_with("error", code="audio", message="Local Whisper answer unreadable.")
+        session.emit.assert_awaited_once()
+        event = session.emit.await_args
+        assert event.args == ("error",)
+        assert event.kwargs["code"] == "audio"
+        assert event.kwargs["message"] == "Local Whisper answer unreadable."
         session.start.assert_not_awaited()
 
         session.emit.reset_mock()
