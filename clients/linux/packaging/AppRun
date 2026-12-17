@@ -40,7 +40,7 @@ uses_bundled_brain() {
         brain_url=$2
         shift
         ;;
-      --text|--mode|--private|--seconds|--max-width)
+      --text|--mode|--private|--seconds|--max-width|--tts)
         [ "$#" -ge 2 ] || return 0
         shift
         ;;
