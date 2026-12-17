@@ -94,18 +94,6 @@ def test_apprun_preserves_client_input_and_exit_status(appdir):
     assert (appdir / "brain.stopped").exists()
 
 
-def test_apprun_runs_when_stdin_is_closed(appdir):
-    result = subprocess.run(
-        ["/bin/sh", "-c", 'exec 0<&-; exec "$@"', "test", appdir / "AppRun", "--text", "fixture"],
-        env={**os.environ, "TEST_APPDIR": str(appdir), "TEST_EXIT": "23"},
-        capture_output=True,
-        timeout=5,
-    )
-    assert result.returncode == 23, result.stderr.decode()
-    assert (appdir / "client.input").read_text() == ""
-    assert (appdir / "brain.stopped").exists()
-
-
 def test_apprun_attaches_to_a_running_brain_by_exec(appdir):
     (appdir / "brain.ready").touch()  # the probe now sees a brain listening
     result = subprocess.Popen(
@@ -125,3 +113,15 @@ def test_apprun_stops_nothing_by_name_or_port():
     assert kills  # every kill names a process ID this script saved
     for call in kills:
         assert re.fullmatch(r'kill (-0 )?"\$(pid|BRAIN)" 2>/dev/null ?', call), call
+
+
+def test_apprun_runs_when_stdin_is_closed(appdir):
+    result = subprocess.run(
+        ["/bin/sh", "-c", 'exec 0<&-; exec "$@"', "test", appdir / "AppRun", "--text", "fixture"],
+        env={**os.environ, "TEST_APPDIR": str(appdir), "TEST_EXIT": "23"},
+        capture_output=True,
+        timeout=5,
+    )
+    assert result.returncode == 23, result.stderr.decode()
+    assert (appdir / "client.input").read_text() == ""
+    assert (appdir / "brain.stopped").exists()
