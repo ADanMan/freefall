@@ -40,11 +40,11 @@ uses_bundled_brain() {
         brain_url=$2
         shift
         ;;
-      --text|--mode|--private|--seconds)
+      --text|--mode|--private|--seconds|--max-width)
         [ "$#" -ge 2 ] || return 0
         shift
         ;;
-      --fake) ;;
+      --fake|--yes) ;;
       *) return 0 ;;
     esac
     shift

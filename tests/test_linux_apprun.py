@@ -59,6 +59,8 @@ esac
         ("--brain", CUSTOM_BRAIN),
         ("--text", "use a custom brain", "--brain", CUSTOM_BRAIN),
         ("--brain", DEFAULT_BRAIN, "--brain", CUSTOM_BRAIN),
+        ("--yes", "--max-width", "1280", "--brain", CUSTOM_BRAIN),
+        ("--brain", CUSTOM_BRAIN, "--max-width", "1280", "--yes"),
     ],
 )
 def test_explicit_nondefault_brain_goes_directly_to_the_client(appimage, args):
