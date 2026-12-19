@@ -1,5 +1,6 @@
 """The provider benchmark can run independently of desktop capture."""
 
+import asyncio
 import json
 
 import httpx
@@ -26,9 +27,17 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
         return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n')
 
     requests = []
-    http = httpx.AsyncClient(transport=httpx.MockTransport(reply))
+    clients = []
+    async_client = httpx.AsyncClient
+
+    def make_client(**options):
+        client = async_client(transport=httpx.MockTransport(reply), **options)
+        clients.append((client, asyncio.get_running_loop()))
+        return client
+
     monkeypatch.setattr(displays, "pick_display", no_display)
-    monkeypatch.setattr(_http, "client", lambda base_url: http)
+    monkeypatch.setattr(_http.httpx, "AsyncClient", make_client)
+    monkeypatch.setattr(_http, "_clients", {})
     monkeypatch.delenv("FREEFALL_OPENAI_COMPATIBLE_BASE_URL", raising=False)
     config = tmp_path / "config.toml"
     config.write_text('[base_urls]\nopenai-compatible = "http://127.0.0.1:9988/v1"\n', encoding="utf-8")
@@ -54,6 +63,10 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
     assert all(
         request["messages"] == [{"role": "user", "content": "Reply with the single word: ok"}] for request in requests
     )
+    assert len(clients) == 2
+    assert clients[0][1] is not clients[1][1]
+    assert all(client.is_closed and loop.is_closed() for client, loop in clients)
+    assert not _http._clients
 
 
 @pytest.mark.parametrize(

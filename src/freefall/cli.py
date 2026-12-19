@@ -1157,6 +1157,16 @@ def cmd_replay(args) -> int:
 
 
 # ----------------------------------------------------------------------- bench
+async def _bench_provider_probe(spec: str, cfg: Config) -> tuple[bool, str]:
+    from .providers._http import aclose_all
+
+    try:
+        return await _ping(spec, cfg)
+    finally:
+        # Each sample has its own loop. Close its sockets before that loop ends.
+        await aclose_all()
+
+
 def cmd_bench(args) -> int:
     if args.target == "live" and sys.platform == "win32":
         print("bench live requires the macOS app", file=sys.stderr)
@@ -1171,7 +1181,7 @@ def cmd_bench(args) -> int:
         cfg = _config_from_args(args)
         exit_code = 0
         for _ in range(args.provider_n):
-            ok, message = asyncio.run(_ping(args.provider, cfg))
+            ok, message = asyncio.run(_bench_provider_probe(args.provider, cfg))
             print(f"{args.provider}: {message}")
             if not ok:
                 exit_code = 1
