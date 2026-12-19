@@ -6,6 +6,7 @@
 #   Freefall.AppImage brain [flags]    run only the brain (loopback)
 #   Freefall.AppImage client [flags]   run only the client
 #
+# An explicit nondefault --brain URL uses that endpoint without starting the bundle.
 # Client flags: freefall-linux --help. Dry-run is the default mode; full
 # screen is the default capture, --private NAME binds one app instead.
 set -eu
@@ -61,6 +62,35 @@ need_pipewire
 
 # Only the token made below proves a brain; never one from the environment.
 unset FREEFALL_OWNER_TOKEN FREEFALL_OWNER_BRAIN
+
+uses_bundled_brain() {
+  default_url=ws://127.0.0.1:8765/v1/session
+  brain_url=$default_url
+  # Skip values as the Rust client does. A request may literally be "--brain".
+  # Repeated --brain flags use the last URL, like the client parser.
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --brain)
+        [ "$#" -ge 2 ] || return 0
+        brain_url=$2
+        shift
+        ;;
+      --text|--mode|--private|--seconds|--max-width|--tts)
+        [ "$#" -ge 2 ] || return 0
+        shift
+        ;;
+      --fake|--yes|--max-width=*) ;;
+      *) return 0 ;;
+    esac
+    shift
+  done
+  [ "$brain_url" = "$default_url" ]
+}
+
+if ! uses_bundled_brain "$@"; then
+  exec "$CLIENT" "$@"
+fi
+
 # A brain already listens: the client uses it. If it is another Freefall's
 # brain, which serves only the Freefall that started it, the client says so in
 # plain words and exits 3 (close the other Freefall first).
