@@ -44,7 +44,7 @@ uses_bundled_brain() {
         [ "$#" -ge 2 ] || return 0
         shift
         ;;
-      --fake|--yes) ;;
+      --fake|--yes|--max-width=*) ;;
       *) return 0 ;;
     esac
     shift

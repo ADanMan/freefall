@@ -67,6 +67,8 @@ esac
         ("--brain", DEFAULT_BRAIN, "--brain", CUSTOM_BRAIN),
         ("--yes", "--max-width", "1280", "--brain", CUSTOM_BRAIN),
         ("--brain", CUSTOM_BRAIN, "--max-width", "1280", "--yes"),
+        ("--max-width=1280", "--brain", CUSTOM_BRAIN),
+        ("--brain", CUSTOM_BRAIN, "--max-width=1280"),
         ("--tts", "system", "--brain", CUSTOM_BRAIN),
         ("--brain", CUSTOM_BRAIN, "--tts", "off"),
     ],
