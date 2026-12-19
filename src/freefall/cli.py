@@ -1172,6 +1172,9 @@ def cmd_bench(args) -> int:
         print("bench live requires the macOS app", file=sys.stderr)
         return 2
     if args.target == "provider":
+        if args.json is not None or args.out_dir is not None:
+            print("--json and --out-dir require bench live", file=sys.stderr)
+            return 2
         if not args.provider:
             print("bench provider requires --provider VENDOR:MODEL", file=sys.stderr)
             return 2

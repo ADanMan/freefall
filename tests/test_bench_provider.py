@@ -79,3 +79,24 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
 def test_provider_bench_rejects_incomplete_requests(args, message, capsys):
     assert cli.main(["bench", "provider", *args]) == 2
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["--json", "--out-dir"])
+def test_provider_bench_rejects_live_result_paths(monkeypatch, tmp_path, capsys, flag):
+    probes = []
+
+    async def probe(spec, _cfg):
+        probes.append(spec)
+        return True, "ok"
+
+    monkeypatch.setattr(cli, "_bench_provider_probe", probe)
+    config = tmp_path / "config.toml"
+    config.write_text("", encoding="utf-8")
+    output = tmp_path / "requested-output"
+    code = cli.main(["bench", "provider", "--provider", "fake:test", "--config", str(config), flag, str(output)])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert "require bench live" in captured.err and flag in captured.err
+    assert captured.out == ""
+    assert probes == []
+    assert not output.exists()
