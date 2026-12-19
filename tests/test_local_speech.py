@@ -75,7 +75,7 @@ def test_overlapping_speech_installs_keep_each_download_intact(files):
 def test_a_wrong_or_failed_download_never_looks_installed(files):
     with pytest.raises(local_speech.LocalSpeechError, match="not the expected"):
         local_speech.install(SPEC, http=web({**files, "a.onnx": b"x" * 5000}))
-    with pytest.raises(local_speech.LocalSpeechError, match="Speech model file unavailable"):
+    with pytest.raises(local_speech.LocalSpeechError, match="Download failed for vocab.txt"):
         local_speech.install(SPEC, http=web({"a.onnx": files["a.onnx"]}))
     assert not local_speech.installed(SPEC) and not list(local_speech.model_dir(SPEC).glob("*.part"))
 
@@ -83,9 +83,10 @@ def test_a_wrong_or_failed_download_never_looks_installed(files):
 @pytest.mark.parametrize(
     ("status", "expected"),
     [
-        (404, "Speech model file unavailable (HTTP 404). Update Freefall or choose another model."),
-        (410, "Speech model file unavailable (HTTP 410). Update Freefall or choose another model."),
-        (503, "Download failed (HTTPStatusError). Check your connection and try again."),
+        (404, "Download failed for vocab.txt (HTTP 404 from Hugging Face). Update Freefall or choose another model."),
+        (410, "Download failed for vocab.txt (HTTP 410 from Hugging Face). Update Freefall or choose another model."),
+        (403, "Download failed for vocab.txt (HTTP 403 from Hugging Face)."),
+        (503, "Download failed for vocab.txt (HTTP 503 from Hugging Face). Try again later."),
         (None, "Download failed (ReadTimeout). Check your connection and try again."),
     ],
 )
@@ -95,7 +96,7 @@ def test_speech_model_install_reports_download_failure(files, monkeypatch, capsy
             return httpx.Response(200, content=files["a.onnx"])
         if status is None:
             raise httpx.ReadTimeout("test timeout", request=request)
-        return httpx.Response(status)
+        return httpx.Response(status, content=b"synthetic response body")
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
     monkeypatch.setattr(local_speech.httpx, "Client", lambda **_: client)
