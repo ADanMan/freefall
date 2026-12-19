@@ -93,7 +93,11 @@ def test_doctor_all_good_when_selected_local_provider_lists_models(monkeypatch, 
         ("fixture", "other:latest", True),
         ("fixture:8b", "fixture:latest", True),
         ("fixture", "fixture:latest", False),
+        ("fixture", "fixture:8b", True),
         ("Team/Fixture", "team/fixture:latest", False),
+        ("team/fixture", "registry.ollama.ai/team/fixture:4b", True),
+        ("team/fixture:4b", "registry.ollama.ai/team/fixture:4b", False),
+        ("registry.ollama.ai/team/fixture:4b", "team/fixture:4b", False),
         ("registry.ollama.ai/library/fixture", "fixture:latest", False),
         ("fixture:8b", "fixture:8b", False),
         ("fixture:cloud", "other:latest", False),
@@ -103,6 +107,7 @@ def test_doctor_all_good_when_selected_local_provider_lists_models(monkeypatch, 
 def test_doctor_checks_the_configured_ollama_model(monkeypatch, capsys, tmp_path, model, listed, missing):
     response = httpx.Response(200, json={"data": [{"id": listed}]})
     out = _doctor(monkeypatch, capsys, tmp_path, f"ollama:{model}", _only("ollama", response))
+    out = " ".join(out.split())
     if missing:
         assert "All good" not in out
         assert f"Ollama did not list the configured model ollama:{model}" in out
