@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -79,11 +80,43 @@ def test_missing_or_incomplete_results_fail_closed(monkeypatch):
 
 
 def test_an_api_failure_cannot_pass(monkeypatch):
+    attempts = []
+
     def unavailable(*_args, **_kwargs):
+        attempts.append(1)
         raise TimeoutError("API timed out")
 
     monkeypatch.setattr(release_ci, "urlopen", unavailable)
+    monkeypatch.setattr(release_ci, "sleep", lambda _: None, raising=False)
     assert release_ci.main(REPO, SHA) == 1
+    assert len(attempts) == 2
+
+
+@pytest.mark.parametrize("kind", ["timeout", "wrapped timeout", "gateway error", "denied"])
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+def test_only_transient_metadata_failures_are_retried(monkeypatch, kind, conclusion):
+    attempts = []
+    delays = []
+
+    def get(request, *, timeout):
+        attempts.append(request.full_url)
+        if len(attempts) == 1:
+            if kind == "timeout":
+                raise TimeoutError("API timed out")
+            if kind == "wrapped timeout":
+                raise URLError(TimeoutError("API timed out"))
+            status = 502 if kind == "gateway error" else 403
+            raise HTTPError(request.full_url, status, "fixture HTTP error", {}, io.BytesIO())
+        return io.BytesIO(json.dumps({"total_count": 1, "workflow_runs": [run(conclusion=conclusion)]}).encode())
+
+    monkeypatch.setattr(release_ci, "urlopen", get)
+    monkeypatch.setattr(release_ci, "sleep", delays.append, raising=False)
+
+    assert release_ci.main(REPO, SHA) == int(kind == "denied" or conclusion != "success")
+    if kind == "denied":
+        assert len(attempts) == 1 and delays == []
+    else:
+        assert attempts == [attempts[0], attempts[0]] and delays == [1]
 
 
 def test_release_checks_ci_before_any_packaging_job():

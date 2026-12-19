@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import sys
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -16,8 +18,21 @@ def verify(repo: str, sha: str) -> None:
         headers={"Accept": "application/vnd.github+json"},
     )
     # This is public workflow metadata. The release job needs no Actions token permission.
-    with urlopen(request, timeout=15) as response:
-        data = json.load(response)
+    for can_retry in (True, False):
+        try:
+            with urlopen(request, timeout=15) as response:
+                data = json.load(response)
+            break
+        except OSError as error:
+            if isinstance(error, HTTPError):
+                transient = error.code in (502, 503, 504)
+                error.close()
+            else:
+                cause = error.reason if isinstance(error, URLError) else error
+                transient = isinstance(cause, (TimeoutError, ConnectionError))
+            if not can_retry or not transient:
+                raise
+            sleep(1)
     runs = data["workflow_runs"]
     if data["total_count"] != len(runs):
         raise ValueError("GitHub returned an incomplete list of CI runs")
