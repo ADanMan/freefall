@@ -1183,11 +1183,14 @@ def cmd_bench(args) -> int:
             return 2
         cfg = _config_from_args(args)
         exit_code = 0
-        for _ in range(args.provider_n):
-            ok, message = asyncio.run(_bench_provider_probe(args.provider, cfg))
-            print(f"{args.provider}: {message}")
-            if not ok:
-                exit_code = 1
+        try:
+            for _ in range(args.provider_n):
+                ok, message = asyncio.run(_bench_provider_probe(args.provider, cfg))
+                print(f"{args.provider}: {message}")
+                if not ok:
+                    exit_code = 1
+        except KeyboardInterrupt:
+            return 130
         return exit_code
     if args.target == "live":
         from .bench_live import bench_live

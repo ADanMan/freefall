@@ -100,3 +100,23 @@ def test_provider_bench_rejects_live_result_paths(monkeypatch, tmp_path, capsys,
     assert captured.out == ""
     assert probes == []
     assert not output.exists()
+
+
+def test_provider_bench_ctrl_c_keeps_completed_samples(monkeypatch, tmp_path, capsys):
+    probes = []
+
+    async def probe(spec, _cfg):
+        probes.append(spec)
+        if len(probes) == 2:
+            raise KeyboardInterrupt
+        return True, "first sample"
+
+    monkeypatch.setattr(cli, "_bench_provider_probe", probe)
+    config = tmp_path / "config.toml"
+    config.write_text("", encoding="utf-8")
+    code = cli.main(["bench", "provider", "--provider", "fake:test", "--provider-n", "3", "--config", str(config)])
+    assert code == 130
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == ["fake:test: first sample"]
+    assert captured.err == ""
+    assert probes == ["fake:test", "fake:test"]
