@@ -37,12 +37,18 @@ esac
 """,
     )
 
-    def run(*args, local_brain=True):
+    def run(*args, local_brain=True, desktop_context=False):
         trace = tmp_path / "trace"
         trace.unlink(missing_ok=True)
+        env = {**os.environ, "APPIMAGE_TRACE": str(trace), "APPIMAGE_PROBE_STATUS": "0" if local_brain else "1"}
+        command = ["sh", str(wrapper), *args]
+        if desktop_context:
+            env["APPIMAGE"] = str(appdir / "Embedded.AppImage")
+            env["FREEFALL_APP_PYTHON"] = str(appdir / "python/bin/python3")
+            command = ["sh", "-c", 'exec 0<&-; exec "$@"', "closed-stdin", *command]
         result = subprocess.run(
-            ["sh", str(wrapper), *args],
-            env={**os.environ, "APPIMAGE_TRACE": str(trace), "APPIMAGE_PROBE_STATUS": "0" if local_brain else "1"},
+            command,
+            env=env,
             capture_output=True,
             text=True,
             timeout=10,
@@ -85,3 +91,11 @@ def test_default_brain_still_checks_the_bundled_endpoint(appimage, args):
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == list(args)
     assert events == ["probe"]
+
+
+def test_terminal_free_custom_brain_starts_only_the_rust_client(appimage):
+    args = ("--brain", CUSTOM_BRAIN, "--text", "hello")
+    result, events = appimage(*args, local_brain=False, desktop_context=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == list(args)
+    assert events == []
