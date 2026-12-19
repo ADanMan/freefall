@@ -36,7 +36,7 @@ def silence(seconds):
     return b"\x00\x00" * int(RATE * seconds)
 
 
-def run(tmp_path, monkeypatch, pcm, base_url="http://127.0.0.1:8000/v1"):
+def run(tmp_path, monkeypatch, pcm, base_url="http://127.0.0.1:8000/v1", *, stt=STT):
     wav = tmp_path / "request.wav"
     write_wav(wav, pcm, RATE)
     script = tmp_path / "script.txt"
@@ -60,7 +60,7 @@ def run(tmp_path, monkeypatch, pcm, base_url="http://127.0.0.1:8000/v1"):
             "--voice-file",
             str(wav),
             "--stt",
-            STT,
+            stt,
         ]
     )
 
@@ -107,6 +107,41 @@ def test_a_200_transcript_runs_the_task(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert code == 0, out
     assert "task: Open a new tab." in out and "speech-to-text failed" not in out
+
+
+@pytest.mark.parametrize(
+    "pcm",
+    [
+        pytest.param(tone(0.301), id="speech-at-eof"),
+        pytest.param(tone(0.12) + silence(0.5), id="silence-at-eof"),
+    ],
+)
+@pytest.mark.parametrize(
+    "text, exit_code, expected",
+    [
+        pytest.param(False, 3, "speech-to-text failed:", id="malformed"),
+        pytest.param("  ", 1, "no utterance addressed", id="blank"),
+        pytest.param("Open a new tab.", 0, "task: Open a new tab.", id="valid"),
+    ],
+)
+def test_local_whisper_final_reply_exit_code(tmp_path, monkeypatch, capsys, pcm, text, exit_code, expected):
+    calls = []
+
+    def respond(request):
+        calls.append(request.url.path)
+        return httpx.Response(200, json={"text": text})
+
+    def local_client(_):
+        return httpx.AsyncClient(transport=httpx.MockTransport(respond))
+
+    monkeypatch.setattr(stt_mod.LocalWhisper, "_client", local_client)
+    monkeypatch.setenv("FREEFALL_STT_EARLY", "off")
+    monkeypatch.setenv("FREEFALL_PARTIAL_EVERY_S", "60")
+    code = run(tmp_path, monkeypatch, pcm, stt="whisper-local")
+    out = capsys.readouterr().out
+    assert calls == ["/v1/audio/transcriptions"]
+    assert code == exit_code, out
+    assert expected in out
 
 
 @pytest.mark.parametrize(
