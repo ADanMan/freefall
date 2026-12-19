@@ -145,6 +145,12 @@ final class AppState: ObservableObject {
                 session = nil
                 status = .off
                 cancelFirstLook("Stopped: the mode changed.")
+                if demo != .running, let waiting = pendingText.first {
+                    // A request for the old mode should wait for a new, explicit submission.
+                    pendingText.removeAll()
+                    if draft.isEmpty && !waiting.replay { draft = waiting.text }
+                    showProblem("The mode changed before the waiting request was sent.")
+                }
                 // Live sends no request that would reconnect: without a new
                 // session its open mic would stream to nothing.
                 if live { connect() }

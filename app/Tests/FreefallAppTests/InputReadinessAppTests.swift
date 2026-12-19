@@ -148,3 +148,38 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(requests == ["Read the report total", "Find the invoice date"])
     #expect(state.draft.isEmpty)
 }
+
+@MainActor @Test(arguments: ["", "Find the invoice date"])
+func changingModeWhileConnectingReleasesTheWaitingAsk(existingDraft: String) {
+    let (state, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .allowed))
+    state.mode = .background
+    let old = ClientSession(config: SessionConfig())
+    state.session = old
+    state.status = .connecting
+    state.wire(old)
+    var launches = 0
+    state.ensureBrain = { _, _ in launches += 1 }
+
+    let first = "Read the report total"
+    state.draft = first
+    state.ask(state.draft)
+    #expect(state.pendingText.map(\.text) == [first])
+    state.draft = existingDraft
+
+    state.mode = .dryRun
+    #expect(state.session == nil)
+    #expect(state.status == .off)
+    #expect(state.pendingText.isEmpty)
+    #expect(state.draft == (existingDraft.isEmpty ? first : existingDraft))
+    #expect(state.answerIsProblem)
+    #expect(state.answer?.contains("mode changed") == true)
+
+    old.events.connected(SessionCreated(session: "stale fixture"))
+    #expect(state.session == nil)
+    let retry = state.draft
+    state.ask(retry)
+    #expect(launches == 1)
+    #expect(state.status == .connecting)
+    #expect(state.pendingText.map(\.text) == [retry])
+    #expect(state.draft.isEmpty)
+}
