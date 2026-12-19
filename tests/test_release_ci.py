@@ -20,6 +20,7 @@ REPO = "example/freefall"
 def run(number=1, **fields):
     return {
         "run_number": number,
+        "id": 1000 + number,
         "head_sha": SHA,
         "head_branch": "main",
         "event": "push",
@@ -58,9 +59,10 @@ def test_accepts_the_exact_successful_main_run(monkeypatch):
         {"conclusion": "skipped"},
     ],
 )
-def test_an_older_success_cannot_hide_a_newer_non_success(monkeypatch, state):
+def test_an_older_success_cannot_hide_a_newer_non_success(monkeypatch, capsys, state):
     respond(monkeypatch, run(1), run(2, **state))
     assert release_ci.main(REPO, SHA) == 1
+    assert f"https://github.com/{REPO}/actions/runs/1002" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("fields", [{"head_sha": "b" * 40}, {"head_branch": "topic"}, {"event": "pull_request"}])

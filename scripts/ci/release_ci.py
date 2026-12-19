@@ -27,7 +27,8 @@ def verify(repo: str, sha: str) -> None:
         raise ValueError("No CI push run on main for the tagged commit")
     if latest["status"] != "completed" or latest["conclusion"] != "success":
         state = latest["conclusion"] if latest["status"] == "completed" else latest["status"]
-        raise ValueError(f"CI run #{latest['run_number']} for the tagged commit is {state}")
+        run_url = f"https://github.com/{repo}/actions/runs/{latest['id']}"
+        raise ValueError(f"CI run #{latest['run_number']} for the tagged commit is {state} ({run_url})")
 
 
 def main(repo: str, sha: str) -> int:
