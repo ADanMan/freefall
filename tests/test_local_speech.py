@@ -87,15 +87,28 @@ def test_a_wrong_or_failed_download_never_looks_installed(files):
         (410, "Download failed for vocab.txt (HTTP 410 from Hugging Face). Update Freefall or choose another model."),
         (403, "Download failed for vocab.txt (HTTP 403 from Hugging Face)."),
         (503, "Download failed for vocab.txt (HTTP 503 from Hugging Face). Try again later."),
-        (None, "Download failed (ReadTimeout). Check your connection and try again."),
+        ("connect", "Download failed for vocab.txt (ConnectError). Check your connection and try again."),
+        ("stream", "Download failed for vocab.txt (ReadTimeout). Check your connection and try again."),
     ],
 )
 def test_speech_model_install_reports_download_failure(files, monkeypatch, capsys, status, expected):
+    folder = local_speech.model_dir(SPEC)
+    prefix = files["vocab.txt"][:4]
+    monkeypatch.setattr(local_speech, "CHUNK", len(prefix))
+
+    class InterruptedBody(httpx.SyncByteStream):
+        def __iter__(self):
+            yield prefix
+            assert list(folder.glob("*.part"))
+            raise httpx.ReadTimeout("synthetic response detail")
+
     def handler(request):
         if request.url.path.endswith("/a.onnx"):
             return httpx.Response(200, content=files["a.onnx"])
-        if status is None:
-            raise httpx.ReadTimeout("test timeout", request=request)
+        if status == "connect":
+            raise httpx.ConnectError("synthetic connection detail", request=request)
+        if status == "stream":
+            return httpx.Response(200, stream=InterruptedBody())
         return httpx.Response(status, content=b"synthetic response body")
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
@@ -105,7 +118,6 @@ def test_speech_model_install_reports_download_failure(files, monkeypatch, capsy
 
     assert main(["speech-model", "install", SPEC]) == 1
     assert capsys.readouterr().out.splitlines()[-1] == f"error {expected}"
-    folder = local_speech.model_dir(SPEC)
     assert (folder / "a.onnx").read_bytes() == files["a.onnx"]
     assert not local_speech.installed(SPEC) and not list(folder.glob("*.part"))
 

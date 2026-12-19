@@ -304,7 +304,7 @@ def install(
                 raise LocalSpeechError(message) from exc
             except httpx.HTTPError as exc:
                 raise LocalSpeechError(
-                    f"Download failed ({type(exc).__name__}). Check your connection and try again."
+                    f"Download failed for {name} ({type(exc).__name__}). Check your connection and try again."
                 ) from exc
             if not ok:
                 raise LocalSpeechError(f"The downloaded file {name} is not the expected one. Try again.")
