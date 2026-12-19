@@ -62,6 +62,11 @@ curl() { echo 'unexpected download' >&2; return 1; }
     ("home", "payload", "status"),
     [
         ("/root", "/org/a11y/atspi/accessible/root", 0),
+        ("/root", "/root", 1),
+        ("/root", "/org/a11y/atspi/accessible/root\x00/root", 1),
+        ("/root", 'directory="/root"', 1),
+        ("/root", "file:///root", 1),
+        ("/root", "/rooted", 0),
         ("/root", "/root/.cargo/registry/src/fixture.rs", 1),
         ("/root", "{checkout}", 1),
         ("/root", "{checkout}/clients/linux/src/main.rs", 1),
