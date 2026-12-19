@@ -729,6 +729,33 @@ pub mod tests {
     }
 
     #[test]
+    fn gtk4_multiline_view_is_listed_as_a_field() {
+        let mut bus = FakeBus::fixture();
+        let editor = obj(":1.5", "/name");
+        let (info, _, text) = bus.nodes.get_mut(&editor).unwrap();
+        info.role_name = "text box".into();
+        info.name = "Editor".into();
+        info.extents = Some([110, 110, 200, 48]);
+        *text = Some("first line\nsecond line".into());
+
+        let target = TargetBinding { pid: 10, start_time: 7 };
+        let probe = Alive(HashMap::from([(10, 7)]));
+        let (roots, listed) = read_tree(&mut bus, target, &probe, [100.0, 100.0, 400.0, 300.0], [400, 300]).unwrap();
+        let (table, _) = element_table(&roots, target, [400, 300]);
+        let field = table.iter().find(|row| row.title.as_deref() == Some("Editor")).unwrap();
+
+        assert_eq!(field.role, "field");
+        assert_eq!(field.value.as_deref(), Some("first line\nsecond line"));
+        let rect = [field.x, field.y, field.w, field.h];
+        assert_eq!(
+            find(&listed, &field.role, field.title.as_ref(), field.label.as_ref(), rect)
+                .unwrap()
+                .obj,
+            editor
+        );
+    }
+
+    #[test]
     fn walks_only_the_target_and_never_reads_password_text() {
         let mut bus = FakeBus::fixture();
         let target = TargetBinding { pid: 10, start_time: 7 };
