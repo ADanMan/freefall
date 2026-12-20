@@ -172,8 +172,8 @@ struct PopoverView: View {
                 .frame(width: 28, height: 28)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(state.listening ? "Stop listening" : "Talk")
-            .help("Talk: hold \(state.companion.talk.display)")
+            .accessibilityLabel(state.listening ? L10n.t("Stop listening") : L10n.t("Talk"))
+            .help(L10n.f("Talk: hold %@", state.companion.talk.display))
             TextField("Ask Freefall to do something", text: $state.draft)
                 .textFieldStyle(.plain)
                 .font(T.body)
@@ -196,11 +196,11 @@ struct PopoverView: View {
             Keycap(text: state.companion.talk.display)
             Text("to talk from any app").font(T.caption).foregroundStyle(P.ink2)
             Spacer(minLength: 4)
-            Text("Instant: \u{201C}scroll down\u{201D}").font(T.caption).foregroundStyle(P.ink3).lineLimit(1)
-                .help("Instant commands need no model: " + Freefall.instantExamples.joined(separator: ", "))
+            Text(L10n.t("Instant: \u{201C}scroll down\u{201D}")).font(T.caption).foregroundStyle(P.ink3).lineLimit(1)
+                .help(L10n.t("Instant commands need no model: ") + Freefall.instantExamples.joined(separator: ", "))
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Talk shortcut: hold \(state.companion.talk.words), from any app")
+        .accessibilityLabel(L10n.f("Talk shortcut: hold %@, from any app", state.companion.talk.words))
     }
 
     /// Under the talk hint: the shortcut was changed for this Mac, or the
@@ -327,14 +327,14 @@ struct PopoverView: View {
                 .foregroundStyle(s.status == .todo ? P.ink3 : P.ink).lineLimit(1)
             Spacer()
             if s.status == .waiting {
-                Text("in \(state.countdown) s").font(T.mono).foregroundStyle(P.hold)
+                Text(L10n.f("in %d s", state.countdown)).font(T.mono).foregroundStyle(P.hold)
             } else if s.totalMs > 0 {
                 Text(String(format: "%.1f s", s.totalMs / 1000)).font(T.mono.monospacedDigit()).foregroundStyle(P.ink3)
             }
         }
         .frame(height: 24)
         .accessibilityElement(children: .combine)
-        .accessibilityValue("\(s.status.rawValue), \(String(format: "%.1f", s.totalMs / 1000)) seconds")
+        .accessibilityValue(L10n.f("%@, %.1f seconds", s.status.rawValue, s.totalMs / 1000))
     }
 
     var recent: some View {
@@ -370,8 +370,8 @@ struct PopoverView: View {
 
     func ago(_ d: Date) -> String {
         let s = Date().timeIntervalSince(d)
-        if s < 3600 { return "\(max(1, Int(s / 60))) m" }
-        if s < 86400 { return "\(Int(s / 3600)) h" }
+        if s < 3600 { return L10n.f("%d m", max(1, Int(s / 60))) }
+        if s < 86400 { return L10n.f("%d h", Int(s / 3600)) }
         let f = DateFormatter()
         f.dateFormat = "EEE"
         return f.string(from: d)

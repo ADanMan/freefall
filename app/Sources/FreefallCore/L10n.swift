@@ -18,4 +18,19 @@ public enum L10n {
     public static func f(_ key: String, _ args: CVarArg...) -> String {
         String(format: t(key), arguments: args)
     }
+
+    /// "A", "A and B", "A, B and C", with the joining words in the app's
+    /// language ("和" / "et" / ...). `l10n.list.and` is a format with two %@.
+    public static func join(_ names: [String]) -> String {
+        guard let last = names.last else { return "" }
+        if names.count == 1 { return last }
+        let head = names.dropLast().joined(separator: t("l10n.list.separator"))
+        return String(format: t("l10n.list.and"), head, last)
+    }
+
+    /// One of two wordings by count, for languages that inflect the noun
+    /// ("1 step" / "2 steps"). Keys are the English singular and plural.
+    public static func plural(_ count: Int, _ singular: String, _ plural: String) -> String {
+        count == 1 ? t(singular) : t(plural)
+    }
 }
