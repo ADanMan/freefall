@@ -45,12 +45,28 @@ public enum Disclosure {
         }
     }
 
+    /// Preserve the names saved before localization. Only the label depends
+    /// on the app language. Two different keys can have the same translation.
+    public struct Recipient: Equatable, Sendable {
+        public let key: String
+        public let label: String
+
+        init(_ key: String, label: String? = nil) {
+            self.key = key
+            self.label = label ?? key
+        }
+
+        static func company(_ name: String, model: String?) -> Recipient {
+            guard let model, let routed = modelCompany(model), routed != name else { return Recipient(name) }
+            return Recipient("\(name) (\(routed) model)", label: L10n.f("%@ (%@ model)", name, routed))
+        }
+    }
+
     /// The planner's recipient as people read it: "OpenAI", or for a router
     /// that passes the request on, "OpenRouter (Google model)".
     public static func plannerName(provider: String, model: String?) -> String? {
         guard let company = company(vendor: BrainLaunch.provider(named: provider).vendor) else { return nil }
-        guard let model, let routed = modelCompany(model), routed != company else { return company }
-        return L10n.f("%@ (%@ model)", company, routed)
+        return Recipient.company(company, model: model).label
     }
 
     /// Brain specs that send nothing anywhere: the offline safety checks, the
@@ -75,18 +91,26 @@ public enum Disclosure {
     /// list does not know is named by its own id, never left out.
     /// `baseURL`: a self-hosted vendor's address as the brain reads it.
     public static func recipient(spec: String?, baseURL: (String) -> String? = { _ in nil }) -> String? {
+        destination(spec: spec, baseURL: baseURL)?.label
+    }
+
+    private static func destination(spec: String?, baseURL: (String) -> String?) -> Recipient? {
         guard let raw = spec?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        if raw == unknownSpeechSpec { return L10n.t("an unknown speech-to-text service") }
+        if raw == unknownSpeechSpec {
+            let key = "an unknown speech-to-text service"
+            return Recipient(key, label: L10n.t(key))
+        }
         let parts = raw.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
         let vendor = parts[0].trimmingCharacters(in: .whitespaces).lowercased()
         let rest = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespaces) : ""
         if offlineSpecs.contains(vendor) { return nil }
-        if vendor == "structured" { return recipient(spec: rest, baseURL: baseURL) }  // structured:<provider spec>
-        if vendor == "jev" || vendor == "typesafe", rest.lowercased().hasPrefix("openrouter:") { return L10n.t("OpenRouter") }
+        if vendor == "structured" { return destination(spec: rest, baseURL: baseURL) }  // structured:<provider spec>
+        if vendor == "jev" || vendor == "typesafe", rest.lowercased().hasPrefix("openrouter:") {
+            return Recipient("OpenRouter", label: L10n.t("OpenRouter"))
+        }
         if let label = selfHosted[vendor] { return remoteServer(baseURL: baseURL(vendor), label: label) }
-        guard let company = company(vendor: vendor) else { return vendor }
-        if let routed = modelCompany(rest), routed != company { return L10n.f("%@ (%@ model)", company, routed) }
-        return company
+        guard let company = company(vendor: vendor) else { return Recipient(vendor) }
+        return Recipient.company(company, model: rest)
     }
 
     /// Who receives data while Freefall runs: the planner's company (with the
@@ -109,25 +133,39 @@ public enum Disclosure {
                                   localBaseURL: String? = nil, voiceLocal: Bool = false,
                                   decider: String? = nil,
                                   brainSpecs: [String] = [], baseURL: (String) -> String? = { _ in nil }) -> [String] {
-        var out: [String] = []
-        func add(_ name: String?) { if let name, !out.contains(name) { out.append(name) } }
-        add(plannerName(provider: provider, model: model))
-        if BrainLaunch.provider(named: provider).vendor == "ollama" { add(localServer(baseURL: localBaseURL)) }
-        if !voiceLocal, let live = liveProvider, let vendor = live.split(separator: ":").first {
-            add(company(vendor: String(vendor)))
+        destinations(provider: provider, model: model, liveProvider: liveProvider, openAIKey: openAIKey,
+                     localBaseURL: localBaseURL, voiceLocal: voiceLocal, decider: decider,
+                     brainSpecs: brainSpecs, baseURL: baseURL).map(\.label)
+    }
+
+    /// Return both the storage key and the label from the same lookup.
+    public static func destinations(provider: String, model: String? = nil, liveProvider: String?, openAIKey: Bool,
+                                    localBaseURL: String? = nil, voiceLocal: Bool = false, decider: String? = nil,
+                                    brainSpecs: [String] = [], baseURL: (String) -> String? = { _ in nil }) -> [Recipient] {
+        var out: [Recipient] = []
+        func add(_ next: Recipient?) {
+            if let next, !out.contains(where: { $0.key == next.key }) { out.append(next) }
         }
-        add(deciderCompany(decider))
-        if openAIKey { add("OpenAI") }
-        brainSpecs.forEach { add(recipient(spec: $0, baseURL: baseURL)) }
+        let vendor = BrainLaunch.provider(named: provider).vendor
+        if let company = company(vendor: vendor) { add(.company(company, model: model)) }
+        if vendor == "ollama" { add(remoteServer(baseURL: localBaseURL, label: "Ollama")) }
+        if !voiceLocal, let live = liveProvider, let vendor = live.split(separator: ":").first {
+            if let name = company(vendor: String(vendor)) { add(Recipient(name)) }
+        }
+        if let name = deciderCompany(decider) { add(Recipient(name)) }
+        if openAIKey { add(Recipient("OpenAI")) }
+        brainSpecs.forEach { add(destination(spec: $0, baseURL: baseURL)) }
         return out
     }
 
     /// A self-hosted server off this Mac ("the vLLM server at gpu-box.lan");
     /// nil for no address (the brain's default, on this Mac) or a loopback one.
-    static func remoteServer(baseURL: String?, label: String) -> String? {
+    private static func remoteServer(baseURL: String?, label: String) -> Recipient? {
         guard let raw = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        guard let host = URL(string: raw)?.host, !host.isEmpty else { return L10n.f("the %@ server at %@", label, raw) }
-        return isLoopback(host: host) ? nil : L10n.f("the %@ server at %@", label, host)
+        let host = URL(string: raw)?.host ?? ""
+        if !host.isEmpty, isLoopback(host: host) { return nil }
+        let address = host.isEmpty ? raw : host
+        return Recipient("the \(label) server at \(address)", label: L10n.f("the %@ server at %@", label, address))
     }
 
     /// The company a decider (the safety check, `decider` in the brain's
@@ -191,7 +229,7 @@ public enum Disclosure {
     /// The Local model's server when it is not on this Mac ("the Ollama
     /// server at gpu-box.lan"); nil for the default or a loopback address.
     public static func localServer(baseURL: String?) -> String? {
-        remoteServer(baseURL: baseURL, label: "Ollama")
+        remoteServer(baseURL: baseURL, label: "Ollama")?.label
     }
 
     /// The Ollama base URL the brain the app starts will use: the

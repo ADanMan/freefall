@@ -224,10 +224,11 @@ final class AppState: ObservableObject {
     /// disclosure names it, and accepting turns Live on.
     @Published var wantsLive = false
     /// Who receives data right now (with the Live model while Live is on or asked for).
-    var shownRecipients: [String] { recipients(includeLive: live || wantsLive) }
+    private var shownDestinations: [Disclosure.Recipient] { destinations(includeLive: live || wantsLive) }
+    var shownRecipients: [String] { shownDestinations.map(\.label) }
     /// Accepted, and the acceptance covers everyone who would receive data now.
     /// No frame is sent before this (connect() waits for it).
-    var disclosureAccepted: Bool { consent.covers(shownRecipients) }
+    var disclosureAccepted: Bool { consent.covers(shownDestinations.map(\.key)) }
     /// Set when something wanted to connect before the disclosure was accepted.
     @Published var needsDisclosure = false
     /// Shows the disclosure window (set by the app delegate).
@@ -584,11 +585,14 @@ final class AppState: ObservableObject {
     /// Live is on), OpenAI when its key is saved (speech-to-text and the
     /// safety check), and whoever the connected brain reported it uses.
     func recipients(includeLive: Bool) -> [String] {
-        Disclosure.recipients(provider: provider, model: model, liveProvider: includeLive ? LiveProviders.forApp(liveProvider) : nil,
-                              openAIKey: KeychainStore.has(account: "OPENAI_API_KEY"), localBaseURL: localBaseURL,
-                              voiceLocal: voiceStaysLocal, decider: deciderSpec,
-                              brainSpecs: brainReportsSpecs,
-                              baseURL: { self.brainBaseURL(vendor: $0) })
+        destinations(includeLive: includeLive).map(\.key)
+    }
+
+    private func destinations(includeLive: Bool) -> [Disclosure.Recipient] {
+        Disclosure.destinations(provider: provider, model: model, liveProvider: includeLive ? LiveProviders.forApp(liveProvider) : nil,
+                                openAIKey: KeychainStore.has(account: "OPENAI_API_KEY"), localBaseURL: localBaseURL,
+                                voiceLocal: voiceStaysLocal, decider: deciderSpec, brainSpecs: brainReportsSpecs,
+                                baseURL: { self.brainBaseURL(vendor: $0) })
     }
 
     /// Where the Local (Ollama) model runs, as the brain will read it.
@@ -635,7 +639,7 @@ final class AppState: ObservableObject {
 
     /// The streaming indicator line, while connected.
     var sendingText: String {
-        Disclosure.indicator(capture: captureMode, targetApp: sharedApp, recipients: recipients(includeLive: live),
+        Disclosure.indicator(capture: captureMode, targetApp: sharedApp, recipients: destinations(includeLive: live).map(\.label),
                              active: menuBarActivity.isActive, voiceLocal: voiceStaysLocal)
     }
 
@@ -680,7 +684,7 @@ final class AppState: ObservableObject {
     func acceptDisclosure() {
         let wanted = needsDisclosure  // something tried to connect before
         let liveWanted = wantsLive
-        consent.accept(shownRecipients)
+        consent.accept(shownDestinations.map(\.key))
         needsDisclosure = false
         wantsLive = false
         if liveWanted {
@@ -693,11 +697,12 @@ final class AppState: ObservableObject {
     /// Shown under the disclosure when it comes back: the companies added
     /// since the user last agreed (nil on the first run).
     var disclosureNewLine: String? {
-        consent.accepted == nil ? nil : Disclosure.newRecipientsLine(consent.unaccepted(shownRecipients))
+        guard let accepted = consent.accepted else { return nil }
+        return Disclosure.newRecipientsLine(shownDestinations.filter { !accepted.contains($0.key) }.map(\.label))
     }
 
     var menuBarTitle: String {
-        Disclosure.menuBarTitle(capture: captureMode, targetApp: sharedApp, recipients: recipients(includeLive: live),
+        Disclosure.menuBarTitle(capture: captureMode, targetApp: sharedApp, recipients: destinations(includeLive: live).map(\.label),
                                 active: menuBarActivity.isActive)
     }
 
