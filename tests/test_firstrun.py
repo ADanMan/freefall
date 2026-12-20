@@ -86,6 +86,23 @@ def test_doctor_points_to_a_model_you_have_a_key_for(monkeypatch):
     assert any("needs ANTHROPIC_API_KEY" in f and "--provider gemini:" in f for f in fixes)
 
 
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+@pytest.mark.parametrize("local_up", [set(), {"ollama"}])
+def test_doctor_names_keys_for_selected_alias(monkeypatch, local_up, platform):
+    monkeypatch.setattr("sys.platform", platform)
+    _clear_keys(monkeypatch)
+    monkeypatch.delenv("TEST_GOOGLE_KEY", raising=False)
+    cfg = Config(provider="google:fixture")
+    cfg.set_key_env("gemini", "TEST_GOOGLE_KEY")
+
+    fixes = doctor_fixes(ALL_OK, set(), local_up, cfg)
+    assert len(fixes) == 1
+    assert "google:fixture needs TEST_GOOGLE_KEY or GEMINI_API_KEY or GOOGLE_API_KEY" in fixes[0]
+
+    monkeypatch.setenv("TEST_GOOGLE_KEY", "synthetic")
+    assert doctor_fixes(ALL_OK, {"gemini"}, local_up, cfg) == []
+
+
 def test_doctor_local_server_counts_as_a_model(monkeypatch):
     _clear_keys(monkeypatch)
     fixes = doctor_fixes(ALL_OK, set(), {"ollama"}, Config(provider="ollama:llama3", decider="local"))
@@ -199,8 +216,8 @@ def test_doctor_names_the_selected_model_and_its_key(monkeypatch):
     assert keychain_call[keychain_call.index("-s") + 1] == "ai.freefall.test"
     lines = selected_key_report(Config(provider="openrouter:x/y"), *app)
     assert lines[0] == (
-        "Selected model: openrouter:x/y. FAIL: its key OPENROUTER_API_KEY is NOT set in this terminal, "
-        "so every request to a brain started here fails."
+        "Selected model: openrouter:x/y. FAIL: its key OPENROUTER_API_KEY is NOT set in this terminal. "
+        "A brain started here cannot use this model."
     )
     assert "saved in the Keychain" in lines[1] and "only to the brain the app starts" in lines[1]
 

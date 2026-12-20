@@ -1,4 +1,4 @@
-"""#544: a model with no key fails every request. The app and doctor must say so plainly.
+"""#544: a missing key blocks requests that need the model. Instant commands still work.
 
 Typed and spoken requests get error `missing_key` with "No key for <provider>." in the
 first 40 characters the Mac overlay shows; doctor reports it as FAIL and as a fix, for
@@ -138,6 +138,7 @@ def test_doctor_fails_when_the_app_model_has_no_saved_key(monkeypatch):
     assert "pick Local" in fixes[0]
     line = selected_key_report(cfg, "Anthropic", False)[1]
     assert line.startswith("FAIL: Freefall.app uses Anthropic")
+    assert "every request" not in line and "every request" not in fixes[0]
     # Keyless app models are never a fix.
     assert doctor_fixes(ALL_OK, {"openrouter"}, set(), cfg, app=("Local", None)) == []
 
