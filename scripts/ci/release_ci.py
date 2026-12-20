@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from http.client import IncompleteRead
 from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -23,13 +24,13 @@ def verify(repo: str, sha: str) -> None:
             with urlopen(request, timeout=15) as response:
                 data = json.load(response)
             break
-        except OSError as error:
+        except (OSError, IncompleteRead) as error:
             if isinstance(error, HTTPError):
                 transient = error.code in (502, 503, 504)
                 error.close()
             else:
                 cause = error.reason if isinstance(error, URLError) else error
-                transient = isinstance(cause, (TimeoutError, ConnectionError))
+                transient = isinstance(cause, (TimeoutError, ConnectionError, IncompleteRead))
             if not can_retry or not transient:
                 raise
             sleep(1)
@@ -49,7 +50,7 @@ def verify(repo: str, sha: str) -> None:
 def main(repo: str, sha: str) -> int:
     try:
         verify(repo, sha)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except (OSError, IncompleteRead, ValueError, KeyError, TypeError) as error:
         print(f"Release CI check failed for {sha}: {error}", file=sys.stderr)
         return 1
     print(f"CI passed on main for {sha}")

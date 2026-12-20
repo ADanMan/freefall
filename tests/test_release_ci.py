@@ -3,7 +3,9 @@
 import importlib.util
 import io
 import json
+from http.client import HTTPResponse
 from pathlib import Path
+from unittest.mock import Mock
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 
@@ -79,20 +81,35 @@ def test_missing_or_incomplete_results_fail_closed(monkeypatch):
     assert release_ci.main(REPO, SHA) == 1
 
 
-def test_an_api_failure_cannot_pass(monkeypatch):
+def short_response():
+    # A complete-looking success is still truncated if the server promised more bytes.
+    body = json.dumps({"total_count": 1, "workflow_runs": [run()]}).encode()
+    headers = f"HTTP/1.1 200 OK\r\nContent-Length: {len(body) + 1}\r\n\r\n".encode()
+    sock = Mock()
+    sock.makefile.return_value = io.BytesIO(headers + body)
+    response = HTTPResponse(sock)
+    response.begin()
+    return response
+
+
+@pytest.mark.parametrize("kind", ["timeout", "short read"])
+def test_an_api_failure_cannot_pass(monkeypatch, capsys, kind):
     attempts = []
 
     def unavailable(*_args, **_kwargs):
         attempts.append(1)
+        if kind == "short read":
+            return short_response()
         raise TimeoutError("API timed out")
 
     monkeypatch.setattr(release_ci, "urlopen", unavailable)
     monkeypatch.setattr(release_ci, "sleep", lambda _: None, raising=False)
     assert release_ci.main(REPO, SHA) == 1
     assert len(attempts) == 2
+    assert f"Release CI check failed for {SHA}" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("kind", ["timeout", "wrapped timeout", "gateway error", "denied"])
+@pytest.mark.parametrize("kind", ["timeout", "wrapped timeout", "short read", "gateway error", "denied"])
 @pytest.mark.parametrize("conclusion", ["success", "failure"])
 def test_only_transient_metadata_failures_are_retried(monkeypatch, kind, conclusion):
     attempts = []
@@ -105,6 +122,8 @@ def test_only_transient_metadata_failures_are_retried(monkeypatch, kind, conclus
                 raise TimeoutError("API timed out")
             if kind == "wrapped timeout":
                 raise URLError(TimeoutError("API timed out"))
+            if kind == "short read":
+                return short_response()
             status = 502 if kind == "gateway error" else 403
             raise HTTPError(request.full_url, status, "fixture HTTP error", {}, io.BytesIO())
         return io.BytesIO(json.dumps({"total_count": 1, "workflow_runs": [run(conclusion=conclusion)]}).encode())
