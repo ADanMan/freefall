@@ -267,10 +267,7 @@ pub fn run_with_output(
     };
     // Real runs: the user accepts the recipients before the first frame.
     if let Some(gate) = &mut hooks.consent {
-        // A brain on another machine receives the screen itself.
-        let mut recipients = disclosure::recipients(&created, &disclosure::env_base_url);
-        recipients.extend(disclosure::brain_recipient(&a.brain));
-        gate.check(&recipients, &mut output)?;
+        gate.check_named(&disclosure::consent_recipients(&created, &a.brain), &mut output)?;
     }
     let sent = c.capture_once()?;
     for line in log_lines("capture", c.log.drain(..)) {
