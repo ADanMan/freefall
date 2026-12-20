@@ -248,6 +248,9 @@ final class AppState: ObservableObject {
     @Published var voiceLocal: Bool { didSet { defaults.set(voiceLocal, forKey: "voiceLocal") } }
     /// Spoken language, ISO 639-1 ("" = detect).
     @Published var voiceLanguage: String { didSet { defaults.set(voiceLanguage, forKey: "voiceLanguage") } }
+    /// Interface language, an `AppLanguage` code ("" = follow the Mac's language).
+    /// Applied at launch and changed through `setAppLanguage(_:)`, which restarts the app.
+    @Published var appLanguage: String
     /// How much pointer motion counts as "you took control" in Drive and Dry-run.
     @Published var pointerTolerance: PointerTolerance {
         didSet {
@@ -512,6 +515,7 @@ final class AppState: ObservableObject {
         updateDaily = d.bool(forKey: "updateDailyCheck")  // off unless turned on
         voiceLocal = d.bool(forKey: "voiceLocal")
         voiceLanguage = d.string(forKey: "voiceLanguage") ?? ""
+        appLanguage = AppLanguage.storedCode(in: d)
         // Answers are written on screen; speaking them is opt-in (off until turned on).
         voiceOn = d.object(forKey: "voiceOn") as? Bool ?? false
         voiceEngine = SpeechSettings.Engine(rawValue: d.string(forKey: "voiceEngine") ?? "") ?? .system  // cloud is opt-in
@@ -648,6 +652,29 @@ final class AppState: ObservableObject {
     func captureChanged(_ changed: Bool) {
         guard changed, session != nil else { return }
         connect()
+    }
+
+    /// Picks the interface language ("" = follow the Mac) and restarts the app
+    /// so every window reloads its strings in the chosen language.
+    func setAppLanguage(_ code: String) {
+        let valid = AppLanguage.option(for: code) != nil ? code : ""
+        AppLanguage.store(valid, in: defaults)
+        appLanguage = valid
+        relaunchForLanguage()
+    }
+
+    /// Opens the running .app again once this process has exited (the same
+    /// hand-off the updater uses). A binary run outside a bundle keeps the
+    /// saved choice for its next launch instead of quitting.
+    private func relaunchForLanguage() {
+        let url = Bundle.main.bundleURL
+        guard url.pathExtension == "app" else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"", "sh",
+                       String(ProcessInfo.processInfo.processIdentifier), url.path]
+        try? p.run()
+        DispatchQueue.main.async { NSApp.terminate(nil) }
     }
 
     func acceptDisclosure() {

@@ -531,6 +531,11 @@ final class Hotkey {
 
 // MARK: - Entry
 
+// The stored interface language goes in first, before anything reads a
+// localized string: a chosen language overrides the Mac's language list, and
+// with no choice macOS picks from the Mac's list (first launch included).
+AppLanguage.bootstrap()
+
 let argv = CommandLine.arguments
 let app = NSApplication.shared
 if let i = argv.firstIndex(of: "--render-onboarding"), i + 1 < argv.count {

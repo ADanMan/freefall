@@ -82,12 +82,12 @@ struct PopoverView: View {
 
     var statusText: (String, Color) {
         switch state.status {
-        case .off: return ("Not connected", P.ink3)
-        case .connecting: return ("Connecting", P.hold)
-        case .unreachable: return ("Not reachable", P.cutaway)
+        case .off: return (L10n.t("Not connected"), P.ink3)
+        case .connecting: return (L10n.t("Connecting"), P.hold)
+        case .unreachable: return (L10n.t("Not reachable"), P.cutaway)
         case .connected:
             let s = state.menuBarActivity.displayLabel
-            return s == .idle ? ("Ready", P.landed) : (s.word, s.dot)
+            return s == .idle ? (L10n.t("Ready"), P.landed) : (s.word, s.dot)
         }
     }
 
@@ -236,7 +236,7 @@ struct PopoverView: View {
             Circle().fill(state.live ? P.canopy : P.ink3).frame(width: 6, height: 6)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Live").font(T.label).foregroundStyle(P.ink)
-                Text(state.live ? (state.liveDetail ?? "Listening and watching") : "Talk while it watches and acts")
+                Text(state.live ? (state.liveDetail ?? L10n.t("Listening and watching")) : L10n.t("Talk while it watches and acts"))
                     .font(T.caption).foregroundStyle(P.ink2).lineLimit(1)
             }
             Spacer()
@@ -251,7 +251,7 @@ struct PopoverView: View {
             liveToggle.padding(.bottom, 3)
             ModeSegments(mode: $state.mode, driveAllowed: state.driveConsent)
             Text(BrainLaunch.provider(named: state.provider).scripted && state.mode != .guide
-                 ? "The Demo model always runs as a dry run (or Guide): it plans and clicks nothing."
+                 ? L10n.t("The Demo model always runs as a dry run (or Guide): it plans and clicks nothing.")
                  : state.mode.note).font(T.callout).foregroundStyle(P.ink2)
                 .animation(Theme.Motion.snappy, value: state.mode)
         }
@@ -260,7 +260,7 @@ struct PopoverView: View {
     /// The latest answer in words: copy it, or type it into the field you were in.
     func answerCard(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(text: state.answerIsProblem ? "What happened" : "Answer",
+            SectionHeader(text: state.answerIsProblem ? L10n.t("What happened") : L10n.t("Answer"),
                           trailing: AnyView(Button("Dismiss") { state.answer = nil }.buttonStyle(LinkButton())))
             Text(text).font(T.body).foregroundStyle(P.ink).lineLimit(6).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -284,7 +284,7 @@ struct PopoverView: View {
     func now(_ t: TaskRecord) -> some View {
         TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
             VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(text: "Now")
+                SectionHeader(text: L10n.t("Now"))
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(t.title).font(T.headline).foregroundStyle(P.ink).lineLimit(1)
@@ -339,7 +339,7 @@ struct PopoverView: View {
 
     var recent: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(text: "Recent", trailing: AnyView(Button("See all", action: openHistory).buttonStyle(LinkButton())))
+            SectionHeader(text: L10n.t("Recent"), trailing: AnyView(Button("See all", action: openHistory).buttonStyle(LinkButton())))
             if state.recent.isEmpty {
                 Text("Nothing yet. Ask for something above.").font(T.callout).foregroundStyle(P.ink2).frame(height: 26)
             }

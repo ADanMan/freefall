@@ -87,6 +87,7 @@ struct SettingsView: View {
                 Toggle("Show the buddy", isOn: $state.showBuddy)
                 Toggle("Follow my cursor when idle", isOn: $state.followCursor)
             }
+            languageSection
             Section(header: FormHeader("Drawing on screen")) {
                 Toggle(isOn: $state.drawingOn) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -118,6 +119,21 @@ struct SettingsView: View {
                         .accessibilityHint("Opens the first-run setup from the start. Your settings and consent stay.")
                 }
             }
+        }
+    }
+
+    /// Interface language: follow the Mac (the default) or pick one of the
+    /// shipped languages. A change is saved at once and the app restarts to
+    /// reload every window in that language.
+    var languageSection: some View {
+        Section(header: FormHeader("Language")) {
+            Picker("Interface language", selection: Binding(get: { state.appLanguage },
+                                                            set: { state.setAppLanguage($0) })) {
+                Text("System default").tag("")
+                ForEach(AppLanguage.all, id: \.code) { Text($0.name).tag($0.code) }
+            }
+            Text("Follows your Mac's language until you choose one. Freefall restarts to apply a new language.")
+                .font(T.callout).foregroundStyle(P.ink2)
         }
     }
 
@@ -192,10 +208,10 @@ struct SettingsView: View {
     var statusDot: some View {
         let (text, color): (String, Color) = {
             switch state.status {
-            case .connected: return ("Connected", P.landed)
-            case .connecting: return ("Connecting", P.hold)
-            case .unreachable: return ("Not reachable", P.cutaway)
-            case .off: return ("Not connected", P.ink3)
+            case .connected: return (L10n.t("Connected"), P.landed)
+            case .connecting: return (L10n.t("Connecting"), P.hold)
+            case .unreachable: return (L10n.t("Not reachable"), P.cutaway)
+            case .off: return (L10n.t("Not connected"), P.ink3)
             }
         }()
         return HStack(spacing: 5) {

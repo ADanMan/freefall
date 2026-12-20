@@ -51,6 +51,7 @@ pub mod x11;
 use freefall_client_core::backend::Backends;
 use freefall_client_core::consent::Gate;
 use freefall_client_core::fakes;
+use freefall_client_core::i18n;
 use freefall_client_core::privacy::TargetBinding;
 use freefall_client_core::protocol::Mode;
 use freefall_client_core::runner::{self, Args, FAKE_TARGET, RunHooks};
@@ -68,14 +69,10 @@ pub const CLIENT_NAME: &str = concat!(
 /// Shown before the first frame: what is shared, with whom, and how to stop.
 pub fn disclosure(a: &Args) -> String {
     let what = match &a.private {
-        Some(name) => format!("only the windows of {name} (Private mode)"),
-        None => "your full screen (display 1)".into(),
+        Some(name) => i18n::tf("what.private", &[("name", name.as_str())]),
+        None => i18n::t("what.screen"),
     };
-    format!(
-        "Freefall is sharing {what} with the brain at {} until this run ends. \
-         Press Esc twice to stop everything (on Wayland: the stop shortcut you confirm).",
-        a.brain
-    )
+    i18n::tf("linux.disclosure", &[("what", &what), ("brain", a.brain.as_str())])
 }
 
 /// The real backends for one run, with the app instance `--private` resolved
@@ -94,10 +91,7 @@ pub fn require_monitor(mode: Mode, monitor: Option<ChannelMonitor>) -> Result<Ch
     match monitor {
         Some(m) => Ok(m),
         None if mode.posts_nothing() => Ok(ChannelMonitor::idle()),
-        None => Err(format!(
-            "{} mode needs a way to stop the agent (Esc twice on X11, a bound stop shortcut on Wayland), and none is available",
-            mode.as_str()
-        )),
+        None => Err(i18n::tf("linux.mode_needs_stop", &[("mode", mode.as_str())])),
     }
 }
 
@@ -129,16 +123,18 @@ pub fn take_max_width(args: Vec<String>) -> Result<(Vec<String>, Option<u32>), S
             rest.push(arg);
             continue;
         }
-        let value = it.next().ok_or("--max-width needs a value")?;
+        let value = it.next().ok_or(i18n::t("linux.max_width_needs_value"))?;
         let w: u32 = value
             .parse()
             .ok()
             .filter(|w| MAX_WIDTH_RANGE.contains(w))
             .ok_or_else(|| {
-                format!(
-                    "--max-width must be a number from {} to {}",
-                    MAX_WIDTH_RANGE.start(),
-                    MAX_WIDTH_RANGE.end()
+                i18n::tf(
+                    "linux.max_width_range",
+                    &[
+                        ("min", &MAX_WIDTH_RANGE.start().to_string()),
+                        ("max", &MAX_WIDTH_RANGE.end().to_string()),
+                    ],
                 )
             })?;
         width = Some(w);
@@ -213,7 +209,7 @@ pub fn real_backends(mode: Mode, private: Option<&str>) -> Result<Real, String> 
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (mode, private);
-        Err("the real Linux backends run on Linux only; use --fake here".into())
+        Err(i18n::t("linux.fake_only"))
     }
 }
 
@@ -258,12 +254,12 @@ mod linux {
         let mut atspi = match private {
             Some(_) => Some(
                 atspi_dbus::DbusSource::connect()
-                    .map_err(|err| format!("Private mode needs the AT-SPI bus (at-spi2-core): {err}"))?,
+                    .map_err(|err| i18n::tf("linux.atspi", &[("error", &err.to_string())]))?,
             ),
             None => None,
         };
         match server {
-            DisplayServer::None => Err("no graphical session (DISPLAY or WAYLAND_DISPLAY is not set)".into()),
+            DisplayServer::None => Err(i18n::t("linux.no_session")),
             DisplayServer::X11 => {
                 let x = x11::X11::connect()?;
                 let target = match (private, atspi.as_mut()) {
@@ -304,7 +300,8 @@ mod linux {
                     _ => None,
                 };
                 let mut session = portal_dbus::Portal::connect()?.start(target.is_some(), mode == Mode::Drive)?;
-                let frames = frame_source(session.fd.take().ok_or("no PipeWire remote")?, &session.stream)?;
+                let fd = session.fd.take().ok_or(i18n::t("linux.no_pipewire_remote"))?;
+                let frames = frame_source(fd, &session.stream)?;
                 let session = std::rc::Rc::new(session);
                 let capture = portal_dbus::PortalCapture::new(session.clone(), frames, target);
                 let input: Box<dyn Input> = if mode == Mode::Drive {
@@ -364,7 +361,7 @@ mod linux {
         _fd: zbus::zvariant::OwnedFd,
         _stream: &crate::portal::Stream,
     ) -> Result<Box<dyn portal_dbus::FrameSource>, String> {
-        Err("this build has no PipeWire support (Wayland capture); rebuild with --features pipewire".into())
+        Err(i18n::t("linux.no_pipewire"))
     }
 }
 
