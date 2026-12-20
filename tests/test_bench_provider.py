@@ -15,16 +15,18 @@ from freefall.providers import _http
 
 
 @pytest.mark.parametrize(
-    ("options", "statuses", "exit_code"),
+    ("options", "statuses", "exit_code", "close_error"),
     [
-        ([], (200, 200, 200), 0),
-        (["--provider-n", "1"], (200,), 0),
-        (["--provider-n", "2"], (200, 200), 0),
-        (["--provider-n", "2"], (503, 503), 1),
-        (["--provider-n", "2"], (503, 200), 1),
+        ([], (200, 200, 200), 0, None),
+        (["--provider-n", "1"], (200,), 0, None),
+        (["--provider-n", "2"], (200, 200), 0, None),
+        (["--provider-n", "2"], (503, 503), 1, None),
+        (["--provider-n", "2"], (503, 200), 1, None),
+        (["--provider-n", "2"], (503, 200), 1, httpx.CloseError),
+        (["--provider-n", "2"], (200, 200), 0, OSError),
     ],
 )
-def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, options, statuses, exit_code):
+def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, options, statuses, exit_code, close_error):
     def no_display(*args):
         pytest.fail("provider benchmark tried to open a display")
 
@@ -40,7 +42,10 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, optio
     async_client = httpx.AsyncClient
 
     def make_client(**options):
-        client = async_client(transport=httpx.MockTransport(reply), **options)
+        transport = httpx.MockTransport(reply)
+        if close_error and not clients:
+            monkeypatch.setattr(transport, "aclose", AsyncMock(side_effect=close_error("peer disconnected")))
+        client = async_client(transport=transport, **options)
         clients.append((client, asyncio.get_running_loop()))
         return client
 

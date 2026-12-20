@@ -9,7 +9,7 @@ import json
 import os
 import sys
 import time
-from contextlib import aclosing
+from contextlib import aclosing, suppress
 from pathlib import Path
 from typing import TextIO
 
@@ -1158,13 +1158,16 @@ def cmd_replay(args) -> int:
 
 # ----------------------------------------------------------------------- bench
 async def _bench_provider_probe(spec: str, cfg: Config) -> tuple[bool, str]:
+    import httpx
+
     from .providers._http import aclose_all
 
     try:
         return await _ping(spec, cfg)
     finally:
-        # Each sample has its own loop. Close its sockets before that loop ends.
-        await aclose_all()
+        # A disconnect while closing this loop's sockets must not hide the probe result.
+        with suppress(httpx.CloseError, OSError):
+            await aclose_all()
 
 
 def cmd_bench(args) -> int:
