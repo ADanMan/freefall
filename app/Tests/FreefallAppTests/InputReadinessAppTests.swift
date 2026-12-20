@@ -183,3 +183,37 @@ func changingModeWhileConnectingReleasesTheWaitingAsk(existingDraft: String) {
     #expect(state.pendingText.map(\.text) == [retry])
     #expect(state.draft.isEmpty)
 }
+
+@MainActor @Test func changingModeDuringBrainLaunchReleasesTheWaitingAsk() {
+    let (state, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
+    state.mode = .dryRun
+    state.session = nil
+    state.status = .off
+    state.autoStartBrain = true
+    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    var failLaunch: (() -> Void)?
+    var launches = 0
+    state.ensureBrain = { _, finish in
+        launches += 1
+        failLaunch = { finish(.failed("Late startup failure")) }
+    }
+
+    state.draft = "Read the total"
+    state.ask(state.draft)
+    #expect(state.status == .connecting && state.session == nil)
+    let newer = "  Find the invoice date  "
+    state.draft = newer
+    state.ask(state.draft)
+    #expect(launches == 1)
+
+    state.mode = .background
+    #expect(state.pendingText.isEmpty && state.draft == newer)
+    #expect(state.status == .off)
+    #expect(state.brainNote == nil)
+    failLaunch?()
+    #expect(state.status == .off && state.draft == newer)
+
+    state.ask(state.draft)
+    #expect(launches == 2)
+    #expect(state.pendingText.map(\.text) == ["Find the invoice date"])
+}

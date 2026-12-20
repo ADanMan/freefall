@@ -140,8 +140,14 @@ final class AppState: ObservableObject {
     @Published var mode: InputMode {
         didSet {
             defaults.set(mode.rawValue, forKey: "mode")
-            if mode != oldValue, let active = session {
-                active.close()
+            // During local startup an Ask can be waiting before there is a session to close.
+            let launchingAsk = status == .connecting && !pendingText.isEmpty && forcedMode == nil
+            if mode != oldValue, session != nil || launchingAsk {
+                if session == nil {
+                    connectionAttempt = UUID()  // ignore the old launch completion
+                    brainNote = nil
+                }
+                session?.close()
                 session = nil
                 status = .off
                 cancelFirstLook("Stopped: the mode changed.")
