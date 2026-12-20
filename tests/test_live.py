@@ -350,6 +350,42 @@ def test_qwen_events_parse_text_audio_asr_and_usage():
     assert (fallback.in_text, fallback.out_text) == (5, 2)
 
 
+@pytest.mark.parametrize("prefix", ["response.", "response.output_"])
+def test_qwen_ignores_late_output_from_cancelled_responses(prefix):
+    async def run():
+        backend = QwenOmniBackend(api_key="fixture")
+        backend._ws = Wire(
+            [
+                {"type": "response.done", "response": {"id": "a", "status": "cancelled"}},
+                {"type": "response.done", "response": {"id": "b", "status": "cancelled"}},
+                {"type": prefix + "text.delta", "response_id": "current", "delta": "new "},
+                {"type": prefix + "text.delta", "response_id": "a", "delta": "old "},
+                {"type": prefix + "audio_transcript.delta", "response_id": "b", "delta": "old "},
+                {"type": prefix + "audio.delta", "response_id": "a", "delta": "CQA="},
+                {"type": prefix + "audio.delta", "response_id": "current", "delta": "AgA="},
+                {"type": prefix + "audio_transcript.delta", "delta": "reply"},
+                qwen_done(),
+            ]
+        )
+        events = []
+        async for event in backend.events():
+            events.append(event)
+            if not backend._ws.incoming:
+                break
+        return events
+
+    assert asyncio.run(run()) == [
+        LiveEvent("interrupted"),
+        LiveEvent("turn_complete"),
+        LiveEvent("interrupted"),
+        LiveEvent("turn_complete"),
+        LiveEvent("transcript_out", text="new "),
+        LiveEvent("audio_out", audio=b"\x02\x00"),
+        LiveEvent("transcript_out", text="reply"),
+        LiveEvent("turn_complete"),
+    ]
+
+
 def test_qwen_events_dispatch_tools_only_from_response_done():
     messages = [
         {"type": "response.audio_transcript.delta", "delta": "Hello"},

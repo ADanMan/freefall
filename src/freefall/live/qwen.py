@@ -42,6 +42,13 @@ from .base import LiveEvent, Usage, resample_pcm16
 DEFAULT_MODEL = "qwen3.8-omni-flash-realtime"
 DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/api-ws/v1"
 OUT_RATE = 24_000
+_TEXT_DELTAS = (
+    "response.text.delta",
+    "response.output_text.delta",
+    "response.audio_transcript.delta",
+    "response.output_audio_transcript.delta",
+)
+_AUDIO_DELTAS = ("response.audio.delta", "response.output_audio.delta")
 # Docs: JPEG base64 at most 256 KB; keep a margin below the hard cap.
 MAX_IMAGE_B64 = 250 * 1024
 # A manual commit is acknowledged with input_audio_buffer.committed; if the
@@ -373,6 +380,7 @@ class QwenOmniBackend:
             await ev.wait()
 
     async def events(self) -> AsyncIterator[LiveEvent]:
+        cancelled: set[str] = set()
         while True:
             try:
                 raw = await self._ws.recv()
@@ -398,15 +406,15 @@ class QwenOmniBackend:
                         yield LiveEvent("error", text=f"resume failed: {type(exc).__name__}")
                 else:
                     self._buffer_has_audio = False
-            elif kind in (
-                "response.text.delta",
-                "response.output_text.delta",
-                "response.audio_transcript.delta",
-                "response.output_audio_transcript.delta",
-            ):
-                yield LiveEvent("transcript_out", text=ev.get("delta", ""))
-            elif kind in ("response.audio.delta", "response.output_audio.delta"):
-                yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
+            elif kind in _TEXT_DELTAS or kind in _AUDIO_DELTAS:
+                # A late delta from a cancelled reply must not join the next one.
+                response_id = ev.get("response_id")
+                if isinstance(response_id, str) and response_id in cancelled:
+                    continue
+                if kind in _TEXT_DELTAS:
+                    yield LiveEvent("transcript_out", text=ev.get("delta", ""))
+                else:
+                    yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
             elif kind == "conversation.item.input_audio_transcription.delta":
                 preview = (ev.get("text") or "") + (ev.get("stash") or "")
                 prev = self._asr_preview
@@ -433,6 +441,9 @@ class QwenOmniBackend:
                 resp = ev.get("response") or {}
                 status = resp.get("status")
                 if status == "cancelled":
+                    response_id = resp.get("id")
+                    if isinstance(response_id, str) and response_id:
+                        cancelled.add(response_id)
                     yield LiveEvent("interrupted")
                 elif status not in (None, "completed"):
                     detail = resp.get("status_details") or resp.get("error") or status
