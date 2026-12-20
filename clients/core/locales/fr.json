@@ -53,6 +53,7 @@
   "win.framehost_refused": "Le mode Private ne peut pas partager ApplicationFrameHost : il dessine le cadre de chaque application du Store, l'agent pourrait donc voir une autre application. Nommez plutôt l'application du Store elle-même (par exemple Notepad ou CalculatorApp)",
   "linux.disclosure": "Pendant cette exécution, Freefall partage {what} avec le brain à {brain}. Appuyez deux fois sur Échap pour tout arrêter (sous Wayland : le raccourci d'arrêt que vous confirmez).",
   "linux.mode_needs_stop": "Le mode {mode} a besoin d'un moyen d'arrêter l'agent (deux appuis sur Échap sous X11, un raccourci d'arrêt lié sous Wayland), et aucun n'est disponible",
+  "linux.max_width_usage": "       [--max-width N]  réduit la largeur des captures à N px maximum (par défaut 1920 ; 1280 aide un modèle lent sur cet ordinateur, public #1225)",
   "linux.max_width_needs_value": "--max-width attend une valeur",
   "linux.max_width_range": "--max-width doit être un nombre de {min} à {max}",
   "linux.fake_only": "les vrais backends Linux ne fonctionnent que sous Linux ; utilisez --fake ici",

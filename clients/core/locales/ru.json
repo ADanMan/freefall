@@ -53,6 +53,7 @@
   "win.framehost_refused": "Режим Private не может делиться ApplicationFrameHost: он рисует рамку каждого приложения Store, и агент может увидеть другое приложение. Укажите само приложение Store (например, Notepad или CalculatorApp)",
   "linux.disclosure": "Freefall передаёт {what} brain по адресу {brain} до конца этого запуска. Нажмите Esc дважды, чтобы всё остановить (в Wayland: подтверждённое вами сочетание для остановки).",
   "linux.mode_needs_stop": "Режиму {mode} нужен способ остановить агента (два нажатия Esc в X11, назначенное сочетание для остановки в Wayland), но он недоступен",
+  "linux.max_width_usage": "       [--max-width N]  уменьшает ширину снимков экрана до N px (по умолчанию 1920; 1280 помогает медленной модели на этом компьютере, public #1225)",
   "linux.max_width_needs_value": "--max-width требует значения",
   "linux.max_width_range": "--max-width должно быть числом от {min} до {max}",
   "linux.fake_only": "настоящие бэкенды Linux работают только в Linux; здесь используйте --fake",

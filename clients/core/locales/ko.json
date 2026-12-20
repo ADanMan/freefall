@@ -53,6 +53,7 @@
   "win.framehost_refused": "Private 모드는 ApplicationFrameHost를 공유할 수 없습니다. 모든 스토어 앱의 프레임을 그리므로 에이전트가 다른 앱을 볼 수 있습니다. 스토어 앱 자체를 지정하세요(예: Notepad 또는 CalculatorApp)",
   "linux.disclosure": "이번 실행이 끝날 때까지 Freefall이 {what}을(를) {brain}의 brain과 공유합니다. Esc를 두 번 누르면 모두 중지됩니다(Wayland에서는: 확인한 중지 단축키).",
   "linux.mode_needs_stop": "{mode} 모드에는 에이전트를 중지할 방법(X11에서는 Esc 두 번, Wayland에서는 바인딩된 중지 단축키)이 필요하지만 사용할 수 없습니다",
+  "linux.max_width_usage": "       [--max-width N]  스크린샷 너비를 최대 N px로 줄입니다(기본값 1920, 1280은 이 컴퓨터의 느린 모델에 도움, public #1225)",
   "linux.max_width_needs_value": "--max-width에는 값이 필요합니다",
   "linux.max_width_range": "--max-width는 {min}에서 {max} 사이의 숫자여야 합니다",
   "linux.fake_only": "실제 Linux 백엔드는 Linux에서만 실행됩니다. 여기서는 --fake를 사용하세요",

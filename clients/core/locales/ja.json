@@ -53,6 +53,7 @@
   "win.framehost_refused": "Private モードでは ApplicationFrameHost を共有できません：すべてのストアアプリの枠を描画するため、エージェントが別のアプリを見る恐れがあります。ストアアプリ自体を指定してください（例：Notepad や CalculatorApp）",
   "linux.disclosure": "この実行の間、Freefall は{what}を {brain} の brain と共有しています。Esc を 2 回押すとすべて停止します（Wayland では：確認した停止ショートカット）。",
   "linux.mode_needs_stop": "{mode} モードではエージェントを停止する手段（X11 では Esc 2 回、Wayland では設定した停止ショートカット）が必要ですが、利用できません",
+  "linux.max_width_usage": "       [--max-width N]  スクリーンショットの幅を最大 N px に縮小します（既定 1920、1280 はこのコンピューター上の遅いモデルに有効、public #1225）",
   "linux.max_width_needs_value": "--max-width には値が必要です",
   "linux.max_width_range": "--max-width は {min} から {max} の数値でなければなりません",
   "linux.fake_only": "実際の Linux バックエンドは Linux でのみ動作します。ここでは --fake を使用してください",

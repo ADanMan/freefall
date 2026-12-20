@@ -53,6 +53,7 @@
   "win.framehost_refused": "Private मोड ApplicationFrameHost साझा नहीं कर सकता: यह हर Store ऐप का फ़्रेम बनाता है, इसलिए एजेंट कोई दूसरा ऐप देख सकता है। इसके बजाय Store ऐप का ही नाम दें (उदाहरण के लिए Notepad या CalculatorApp)",
   "linux.disclosure": "इस रन के समाप्त होने तक Freefall {what} को {brain} पर brain के साथ साझा कर रहा है। सब कुछ रोकने के लिए Esc दो बार दबाएँ (Wayland पर: आपके द्वारा पुष्टि किया गया स्टॉप शॉर्टकट)।",
   "linux.mode_needs_stop": "{mode} मोड को एजेंट रोकने का कोई तरीका चाहिए (X11 पर दो बार Esc, Wayland पर बाइंड किया गया स्टॉप शॉर्टकट), और कोई भी उपलब्ध नहीं है",
+  "linux.max_width_usage": "       [--max-width N]  स्क्रीनशॉट की चौड़ाई अधिकतम N px तक घटाएँ (डिफ़ॉल्ट 1920; इस कंप्यूटर पर धीमे मॉडल के लिए 1280 मददगार है, public #1225)",
   "linux.max_width_needs_value": "--max-width को एक मान चाहिए",
   "linux.max_width_range": "--max-width {min} से {max} के बीच की संख्या होनी चाहिए",
   "linux.fake_only": "असली Linux बैकएंड केवल Linux पर चलते हैं; यहाँ --fake का उपयोग करें",

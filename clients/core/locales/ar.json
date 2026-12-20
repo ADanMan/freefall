@@ -53,6 +53,7 @@
   "win.framehost_refused": "لا يستطيع وضع Private مشاركة ApplicationFrameHost: فهو يرسم إطار كل تطبيق من متجر Store، وقد يرى الوكيل تطبيقًا آخر. سمِّ تطبيق Store نفسه بدلًا من ذلك (مثل Notepad أو CalculatorApp)",
   "linux.disclosure": "يشارك Freefall {what} مع الـ brain على {brain} حتى ينتهي هذا التشغيل. اضغط Esc مرتين لإيقاف كل شيء (على Wayland: اختصار الإيقاف الذي تؤكده).",
   "linux.mode_needs_stop": "وضع {mode} يحتاج إلى طريقة لإيقاف الوكيل (Esc مرتان على X11، أو اختصار إيقاف مرتبط على Wayland)، ولا يوجد أي منها",
+  "linux.max_width_usage": "       [--max-width N]  تصغير عرض لقطات الشاشة إلى N بكسل كحد أقصى (الافتراضي 1920؛ 1280 يساعد النموذج البطيء على هذا الكمبيوتر، public #1225)",
   "linux.max_width_needs_value": "--max-width يحتاج إلى قيمة",
   "linux.max_width_range": "--max-width يجب أن يكون رقمًا من {min} إلى {max}",
   "linux.fake_only": "الواجهات الخلفية الحقيقية لـ Linux تعمل على Linux فقط؛ استخدم --fake هنا",

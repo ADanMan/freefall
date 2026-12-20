@@ -53,6 +53,7 @@
   "win.framehost_refused": "Private 模式无法共享 ApplicationFrameHost：它绘制每个商店应用的边框，因此智能体可能看到另一个应用。请改为指定商店应用本身（例如 Notepad 或 CalculatorApp）",
   "linux.disclosure": "本次运行期间，Freefall 正在把{what}共享给位于 {brain} 的 brain。连按两次 Esc 可停止一切（在 Wayland 上：由你确认的停止快捷键）。",
   "linux.mode_needs_stop": "{mode} 模式需要一种停止智能体的方式（X11 上连按两次 Esc，Wayland 上绑定停止快捷键），但当前不可用",
+  "linux.max_width_usage": "       [--max-width N]  将截图宽度缩小到最多 N 像素（默认 1920；1280 有助于本机上的慢速模型，public #1225）",
   "linux.max_width_needs_value": "--max-width 需要一个值",
   "linux.max_width_range": "--max-width 必须是 {min} 到 {max} 之间的数字",
   "linux.fake_only": "真正的 Linux 后端只能在 Linux 上运行；在此请使用 --fake",

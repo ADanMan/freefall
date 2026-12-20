@@ -53,6 +53,7 @@
   "win.framehost_refused": "O modo Private não pode compartilhar o ApplicationFrameHost: ele desenha a moldura de todo app da Store, então o agente poderia ver outro app. Nomeie o próprio app da Store (por exemplo Notepad ou CalculatorApp)",
   "linux.disclosure": "O Freefall está compartilhando {what} com o brain em {brain} até esta execução terminar. Pressione Esc duas vezes para parar tudo (no Wayland: o atalho de parada que você confirmar).",
   "linux.mode_needs_stop": "O modo {mode} precisa de uma forma de parar o agente (Esc duas vezes no X11, um atalho de parada vinculado no Wayland), e nenhuma está disponível",
+  "linux.max_width_usage": "       [--max-width N]  reduz a largura das capturas para no máximo N px (padrão 1920; 1280 ajuda um modelo lento neste computador, public #1225)",
   "linux.max_width_needs_value": "--max-width precisa de um valor",
   "linux.max_width_range": "--max-width deve ser um número de {min} a {max}",
   "linux.fake_only": "os backends reais do Linux só rodam no Linux; use --fake aqui",

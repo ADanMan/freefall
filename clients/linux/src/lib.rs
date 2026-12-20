@@ -105,9 +105,28 @@ pub fn with_cause(why: String, cause: Option<String>) -> String {
     }
 }
 
-/// The Linux client's own flag, after the shared ones in `--help`.
+/// The Linux client's own flag, after the shared ones in `--help` (English
+/// source text; [`max_width_usage`] is what the CLI prints).
 pub const MAX_WIDTH_USAGE: &str = "       [--max-width N]  scale screenshots down to at most N px wide (default 1920; \
      1280 helps a slow model on this computer, public #1225)";
+
+/// The `--max-width` usage line in the current language.
+pub fn max_width_usage() -> String {
+    i18n::t("linux.max_width_usage")
+}
+
+/// Whether `error` contains `usage` as a whole output line: `--help` prints
+/// only the usage, while an unknown argument prints it after the error.
+fn shows_usage(error: &str, usage: &str) -> bool {
+    error.lines().any(|line| line == usage)
+}
+
+/// Whether a shared-parser error carries the usage line. Compare against the
+/// localized usage rather than the English `usage:` prefix, so the
+/// `--max-width` line is appended in every language.
+fn error_shows_usage(error: &str) -> bool {
+    shows_usage(error, &i18n::t("runner.usage"))
+}
 
 /// Smallest and largest `--max-width`.
 pub const MAX_WIDTH_RANGE: std::ops::RangeInclusive<u32> = 320..=7680;
@@ -181,8 +200,8 @@ pub fn main() -> i32 {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{e}");
-            if e.starts_with("usage:") || e.contains("\nusage:") {
-                eprintln!("{MAX_WIDTH_USAGE}");
+            if error_shows_usage(&e) {
+                eprintln!("{}", max_width_usage());
             }
             return 2;
         }
@@ -399,6 +418,26 @@ mod tests {
             assert!(take_max_width(s(bad)).is_err(), "{bad:?}");
         }
         assert!(MAX_WIDTH_USAGE.contains("--max-width"));
+        assert!(max_width_usage().contains("--max-width"));
+    }
+
+    #[test]
+    fn max_width_usage_follows_help_and_unknown_arguments_in_any_language() {
+        // English: the three parser paths that print the usage line.
+        for bad in [&["--help"][..], &["-h"], &["--nope"]] {
+            let err = runner::parse_args(&s(bad)).unwrap_err();
+            assert!(error_shows_usage(&err), "{bad:?}: {err}");
+        }
+        let err = runner::parse_args(&s(&["--mode", "nope"])).unwrap_err();
+        assert!(!error_shows_usage(&err), "{err}");
+
+        // Other languages: the usage starts with a translated word, not
+        // "usage:", and is still found as a whole line.
+        let ru_usage = "использование: --fake [--brain URL]";
+        assert!(shows_usage(ru_usage, ru_usage));
+        assert!(shows_usage(&format!("неизвестный аргумент --nope\n{ru_usage}"), ru_usage));
+        assert!(!shows_usage("неизвестный аргумент --nope", ru_usage));
+        assert!(!shows_usage(ru_usage, "usage: --fake [--brain URL]"));
     }
 
     #[test]

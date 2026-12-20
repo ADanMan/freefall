@@ -199,6 +199,28 @@ mod tests {
     }
 
     #[test]
+    fn every_language_translates_the_linux_max_width_usage_line() {
+        let tables = tables();
+        let en = tables
+            .iter()
+            .find(|(code, _)| *code == "en")
+            .and_then(|(_, m)| m.get("linux.max_width_usage"))
+            .and_then(Value::as_str)
+            .unwrap();
+        assert!(en.contains("--max-width"));
+        for (code, map) in tables {
+            let line = map
+                .get("linux.max_width_usage")
+                .and_then(Value::as_str)
+                .unwrap_or_else(|| panic!("{code} has no linux.max_width_usage"));
+            assert!(line.contains("--max-width"), "{code}: {line}");
+            if *code != "en" {
+                assert_ne!(line, en, "{code} left the line in English");
+            }
+        }
+    }
+
+    #[test]
     fn text_falls_back_to_english_and_fills_placeholders() {
         // Tests read English, except what FREEFALL_LANG says.
         if std::env::var("FREEFALL_LANG").is_err() {
