@@ -140,9 +140,9 @@ final class AppState: ObservableObject {
     @Published var mode: InputMode {
         didSet {
             defaults.set(mode.rawValue, forKey: "mode")
-            // During local startup an Ask can be waiting before there is a session to close.
-            let launchingAsk = status == .connecting && !pendingText.isEmpty && forcedMode == nil
-            if mode != oldValue, session != nil || launchingAsk {
+            // An Ask can wait without a session during startup or while the disclosure is open.
+            let waitingAsk = !pendingText.isEmpty && forcedMode == nil
+            if mode != oldValue, session != nil || waitingAsk {
                 if session == nil {
                     connectionAttempt = UUID()  // ignore the old launch completion
                     brainNote = nil
