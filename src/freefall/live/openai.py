@@ -189,6 +189,7 @@ class OpenAIRealtimeBackend:
 
     async def events(self) -> AsyncIterator[LiveEvent]:
         cancelled_responses: set[str] = set()
+        output_events = (*self.text_delta_events, *self.audio_delta_events, self.function_call_event)
         while True:
             try:
                 ev = json.loads(await self._ws.recv())
@@ -197,14 +198,15 @@ class OpenAIRealtimeBackend:
                 yield LiveEvent("closed")
                 return
             kind = ev.get("type", "")
-            if kind in self.text_delta_events or kind in self.audio_delta_events:
+            # A late tool call can have a new call_id even after its response was cancelled.
+            if kind in output_events:
                 response_id = ev.get("response_id")
                 if isinstance(response_id, str) and response_id in cancelled_responses:
                     continue
-                if kind in self.text_delta_events:
-                    yield LiveEvent("transcript_out", text=ev.get("delta", ""))
-                else:
-                    yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
+            if kind in self.text_delta_events:
+                yield LiveEvent("transcript_out", text=ev.get("delta", ""))
+            elif kind in self.audio_delta_events:
+                yield LiveEvent("audio_out", audio=base64.b64decode(ev.get("delta", "")))
             elif kind == "conversation.item.input_audio_transcription.delta":
                 yield LiveEvent("transcript_in", text=ev.get("delta", ""))
             elif kind == "conversation.item.input_audio_transcription.completed":

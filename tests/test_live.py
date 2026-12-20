@@ -343,7 +343,14 @@ def test_qwen_decodes_realtime_output_deltas():
         (QwenOmniBackend, "response.text.delta", "response.audio_transcript.delta", "response.audio.delta"),
     ],
 )
-def test_realtime_ignores_late_deltas_from_cancelled_responses(backend_type, text_event, transcript_event, audio_event):
+def test_realtime_ignores_late_output_from_cancelled_responses(backend_type, text_event, transcript_event, audio_event):
+    def call(response_id, call_id):
+        fields = dict(call_id=call_id, name="say", arguments='{"text":"hello"}')
+        if backend_type is QwenOmniBackend:
+            return dict(type="response.function_call_arguments.done", response_id=response_id, **fields)
+        item = dict(type="function_call", status="completed", **fields)
+        return dict(type="response.output_item.done", response_id=response_id, item=item)
+
     messages = [
         {"type": "response.done", "response": {"id": "first", "status": "cancelled"}},
         {"type": "response.done", "response": {"id": "second", "status": "cancelled"}},
@@ -351,6 +358,8 @@ def test_realtime_ignores_late_deltas_from_cancelled_responses(backend_type, tex
         {"type": text_event, "response_id": "first", "delta": "old text"},
         {"type": transcript_event, "response_id": "second", "delta": "old transcript"},
         {"type": audio_event, "response_id": "first", "delta": "CQA="},
+        call("second", "stale"),
+        call("current", "fresh"),
         {"type": audio_event, "response_id": "current", "delta": "AgA="},
         {"type": transcript_event, "delta": "reply"},
         {"type": "response.done", "response": {"id": "current", "status": "completed"}},
@@ -372,6 +381,7 @@ def test_realtime_ignores_late_deltas_from_cancelled_responses(backend_type, tex
         LiveEvent("interrupted"),
         LiveEvent("turn_complete"),
         LiveEvent("transcript_out", text="new "),
+        LiveEvent("tool_call", call_id="fresh", name="say", args={"text": "hello"}),
         LiveEvent("audio_out", audio=b"\x02\x00"),
         LiveEvent("transcript_out", text="reply"),
         LiveEvent("turn_complete"),
