@@ -108,12 +108,30 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(recorded().count == 1)
 }
 
-@MainActor @Test func aSecondAskWhileConnectingStaysInTheDraft() {
-    let (state, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .allowed))
+@MainActor private func disconnectedAskState() -> AppState {
+    let (state, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
     state.session = nil
     state.status = .off
+    state.mode = .dryRun
     state.autoStartBrain = true
     state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    return state
+}
+
+@MainActor private func connectAndRecordAsks(_ state: AppState) -> () -> [String] {
+    let session = ClientSession(config: SessionConfig())
+    var requests: [String] = []
+    session.connection.sentTap = {
+        if $0.type == EventType.inputTextAppend, let text = $0.data["text"]?.string { requests.append(text) }
+    }
+    state.session = session
+    state.wire(session)
+    session.events.connected(SessionCreated(session: "fixture"))
+    return { requests }
+}
+
+@MainActor @Test func aSecondAskWhileConnectingStaysInTheDraft() {
+    let state = disconnectedAskState()
     var launches = 0
     state.ensureBrain = { _, _ in launches += 1 }  // leave the first request waiting; no real brain
 
@@ -131,21 +149,14 @@ private func readinessState(_ p: InputReadiness.Permissions, mic: CountingMic = 
     #expect(state.answerIsProblem)
     #expect(state.answer?.contains("still waiting for the brain") == true)
 
-    let session = ClientSession(config: SessionConfig())
-    var requests: [String] = []
-    session.connection.sentTap = {
-        if $0.type == EventType.inputTextAppend, let text = $0.data["text"]?.string { requests.append(text) }
-    }
-    state.session = session
-    state.wire(session)
-    session.events.connected(SessionCreated(session: "fixture"))
-    #expect(requests == ["Read the report total"])
+    let requests = connectAndRecordAsks(state)
+    #expect(requests() == ["Read the report total"])
     #expect(state.pendingText.isEmpty)
     #expect(state.draft == "Find the invoice date")
 
     // On the idle connection, the retained draft is available to submit again.
     state.ask(state.draft)
-    #expect(requests == ["Read the report total", "Find the invoice date"])
+    #expect(requests() == ["Read the report total", "Find the invoice date"])
     #expect(state.draft.isEmpty)
 }
 
@@ -185,12 +196,7 @@ func changingModeWhileConnectingReleasesTheWaitingAsk(existingDraft: String) {
 }
 
 @MainActor @Test func changingModeDuringBrainLaunchReleasesTheWaitingAsk() {
-    let (state, _) = readinessState(.init(screenRecording: true, accessibility: true, microphone: .denied))
-    state.mode = .dryRun
-    state.session = nil
-    state.status = .off
-    state.autoStartBrain = true
-    state.brainURL = "ws://127.0.0.1:8765/v1/session"
+    let state = disconnectedAskState()
     var failLaunch: (() -> Void)?
     var launches = 0
     state.ensureBrain = { _, finish in
@@ -216,4 +222,29 @@ func changingModeWhileConnectingReleasesTheWaitingAsk(existingDraft: String) {
     state.ask(state.draft)
     #expect(launches == 2)
     #expect(state.pendingText.map(\.text) == ["Find the invoice date"])
+}
+
+@MainActor @Test(arguments: [false, true])
+func anAskWaitingForDisclosureOnlyRunsInItsOriginalMode(changeMode: Bool) {
+    let state = disconnectedAskState()
+    state.consent = Disclosure.Consent()
+    state.ensureBrain = { _, _ in }  // complete the connection in memory below
+    state.draft = "Read the total"
+    state.ask(state.draft)
+    #expect(state.needsDisclosure && state.status == .off && state.session == nil)
+    #expect(state.pendingText.map(\.text) == ["Read the total"])
+
+    state.draft = "Find the invoice date"
+    state.ask(state.draft)
+    if changeMode {
+        state.mode = .background
+        #expect(state.pendingText.isEmpty)
+    }
+    state.acceptDisclosure()
+    #expect(state.disclosureAccepted && state.status == .connecting)
+
+    let requests = connectAndRecordAsks(state)
+    #expect(requests() == (changeMode ? [] : ["Read the total"]))
+    #expect(state.pendingText.isEmpty)
+    #expect(state.draft == "Find the invoice date")
 }
