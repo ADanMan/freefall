@@ -48,7 +48,8 @@ def _doctor(monkeypatch, capsys, tmp_path, provider: str, handler) -> str:
     monkeypatch.setattr(cli, "chatgpt_plan_check", lambda cfg: ("not used", None))
     monkeypatch.setattr(cli, "agent_accounts_check", lambda: [])  # no real CLI runs
     assert main(["doctor", "--config", str(toml)]) == 0
-    return capsys.readouterr().out
+    # These tests check the advice, which can wrap at the terminal width.
+    return " ".join(capsys.readouterr().out.split())
 
 
 def _only(vendor: str, response):
@@ -108,13 +109,30 @@ def test_doctor_all_good_when_selected_local_provider_lists_models(monkeypatch, 
 def test_doctor_checks_the_configured_ollama_model(monkeypatch, capsys, tmp_path, model, listed, missing):
     response = httpx.Response(200, json={"data": [{"id": listed}]})
     out = _doctor(monkeypatch, capsys, tmp_path, f"ollama:{model}", _only("ollama", response))
-    out = " ".join(out.split())
     if missing:
         assert "All good" not in out
         assert f"Ollama did not list the configured model ollama:{model}" in out
         assert "ollama list" in out
     else:
         assert "All good" in out
+
+
+@pytest.mark.parametrize(
+    ("url", "warn"),
+    [("http://[::1]:11434/v1", True), ("https://gateway.example.invalid/v1", False)],
+)
+def test_doctor_only_suggests_ollama_list_on_loopback(monkeypatch, capsys, tmp_path, url, warn):
+    monkeypatch.setenv("FREEFALL_OLLAMA_BASE_URL", url)
+    seen = []
+
+    def catalog(request):
+        seen.append(str(request.url))
+        return httpx.Response(200, json={"data": [{"id": "fixture:latest"}]})
+
+    out = _doctor(monkeypatch, capsys, tmp_path, "ollama:fixture:8b", catalog)
+    assert seen.count(f"{url}/models") == 1
+    assert ("ollama list" in out) is warn
+    assert ("All good" in out) == (not warn)
 
 
 @pytest.mark.parametrize("unusable", [{}, None, {"id": ""}, {"id": "  "}])
