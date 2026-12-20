@@ -1184,7 +1184,7 @@ def cmd_bench(args) -> int:
         if args.json is not None or args.out_dir is not None:
             print("--json and --out-dir require bench live", file=sys.stderr)
             return 2
-        if not args.provider:
+        if args.provider is None or not args.provider.strip():
             print("bench provider requires --provider VENDOR:MODEL", file=sys.stderr)
             return 2
         if args.provider_n <= 0:

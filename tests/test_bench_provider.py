@@ -85,10 +85,13 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, optio
     ("args", "message"),
     [
         ([], "requires --provider"),
+        (["--provider="], "requires --provider"),
+        (["--provider", " \t "], "requires --provider"),
         (["--provider", "fake:test", "--provider-n", "0"], "--provider-n must be positive"),
     ],
 )
-def test_provider_bench_rejects_incomplete_requests(args, message, capsys):
+def test_provider_bench_rejects_incomplete_requests(monkeypatch, args, message, capsys):
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: pytest.fail("unexpected provider setup"))
     assert cli.main(["bench", "provider", *args]) == 2
     assert message in capsys.readouterr().err
 
