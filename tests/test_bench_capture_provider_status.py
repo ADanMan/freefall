@@ -10,6 +10,17 @@ from freefall import cli
 from freefall.capture import backends, displays
 
 
+@pytest.mark.parametrize("options", [["--provider", ""], ["capture", "--provider="], ["--provider", " \t "]])
+def test_bench_rejects_blank_provider_before_capture(monkeypatch, capsys, options):
+    monkeypatch.setattr(displays, "pick_display", lambda *_: pytest.fail("unexpected display lookup"))
+    ping = AsyncMock()
+    monkeypatch.setattr(cli, "_ping", ping)
+
+    assert cli.main(["bench", *options, "--provider-n", "1"]) == 2
+    assert "--provider" in capsys.readouterr().err
+    ping.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     ("outcomes", "expected_code"),
     [

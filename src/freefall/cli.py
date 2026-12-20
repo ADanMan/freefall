@@ -1173,6 +1173,9 @@ def cmd_bench(args) -> int:
     from .capture.displays import pick_display
     from .capture.gate import encode_jpeg
 
+    if args.provider is not None and not args.provider.strip():
+        print("--provider cannot be blank", file=sys.stderr)
+        return 2
     cfg = _config_from_args(args)
     try:
         display = pick_display(cfg.display)
