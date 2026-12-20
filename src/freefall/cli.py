@@ -1172,6 +1172,12 @@ def cmd_bench(args) -> int:
         print("bench live requires the macOS app", file=sys.stderr)
         return 2
     if args.target == "provider":
+        if args.n is not None or args.runs is not None:
+            print(
+                "Use --provider-n for bench provider. -n counts capture samples and --runs counts Live runs.",
+                file=sys.stderr,
+            )
+            return 2
         if args.json is not None or args.out_dir is not None:
             print("--json and --out-dir require bench live", file=sys.stderr)
             return 2
@@ -1192,9 +1198,14 @@ def cmd_bench(args) -> int:
         except KeyboardInterrupt:
             return 130
         return exit_code
+    # Apply defaults after checking for explicit counts meant for another target.
+    if args.target == "capture" and args.n is None:
+        args.n = 10
     if args.target == "live":
         from .bench_live import bench_live
 
+        if args.runs is None:
+            args.runs = 10
         cfg = _config_from_args(args)
         try:
             return asyncio.run(bench_live(args, cfg))
@@ -1353,11 +1364,11 @@ def build_parser() -> argparse.ArgumentParser:
     b = sub.add_parser("bench", help="measure capture, provider or Live mode latency")
     common(b)
     b.add_argument("target", nargs="?", default="capture", choices=["capture", "provider", "live"])
-    b.add_argument("-n", type=int, default=10)
-    b.add_argument("--provider", help="also ping this provider")
-    b.add_argument("--provider-n", type=int, default=3)
+    b.add_argument("-n", type=int, help="capture samples (default: 10)")
+    b.add_argument("--provider", help="ping this provider")
+    b.add_argument("--provider-n", type=int, default=3, help="provider probes (default: 3)")
     lb = b.add_argument_group("bench live (FixtureApp, background mode, scripted WAV request)")
-    lb.add_argument("--runs", type=int, default=10)
+    lb.add_argument("--runs", type=int, help="Live benchmark runs (default: 10)")
     lb.add_argument("--modes", default="live,planner", help="comma list: live, planner")
     lb.add_argument(
         "--clients",

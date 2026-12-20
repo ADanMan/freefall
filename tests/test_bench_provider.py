@@ -2,20 +2,29 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import httpx
 import pytest
+from PIL import Image
 
-from freefall import cli
-from freefall.capture import displays
+from freefall import bench_live, cli
+from freefall.capture import backends, displays
 from freefall.providers import _http
 
 
 @pytest.mark.parametrize(
-    ("statuses", "exit_code"),
-    [((200, 200), 0), ((503, 503), 1), ((503, 200), 1)],
+    ("options", "statuses", "exit_code"),
+    [
+        ([], (200, 200, 200), 0),
+        (["--provider-n", "1"], (200,), 0),
+        (["--provider-n", "2"], (200, 200), 0),
+        (["--provider-n", "2"], (503, 503), 1),
+        (["--provider-n", "2"], (503, 200), 1),
+    ],
 )
-def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statuses, exit_code):
+def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, options, statuses, exit_code):
     def no_display(*args):
         pytest.fail("provider benchmark tried to open a display")
 
@@ -48,8 +57,7 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
             "provider",
             "--provider",
             "openai-compatible:fixture",
-            "--provider-n",
-            "2",
+            *options,
             "--config",
             str(config),
         ]
@@ -57,14 +65,13 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
 
     assert code == exit_code
     lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == len(requests) == 2
+    assert len(lines) == len(requests) == len(statuses)
     for line, status in zip(lines, statuses, strict=True):
         assert ("first token" if status == 200 else "HTTP 503") in line
     assert all(
         request["messages"] == [{"role": "user", "content": "Reply with the single word: ok"}] for request in requests
     )
-    assert len(clients) == 2
-    assert clients[0][1] is not clients[1][1]
+    assert len(clients) == len({loop for _, loop in clients}) == len(statuses)
     assert all(client.is_closed and loop.is_closed() for client, loop in clients)
     assert not _http._clients
 
@@ -79,6 +86,34 @@ def test_provider_bench_never_opens_capture(monkeypatch, tmp_path, capsys, statu
 def test_provider_bench_rejects_incomplete_requests(args, message, capsys):
     assert cli.main(["bench", "provider", *args]) == 2
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["-n", "--runs"])
+@pytest.mark.parametrize("options", [["1"], ["0"], ["10", "--provider-n", "2"]])
+def test_provider_bench_rejects_other_sample_counts_before_probing(monkeypatch, capsys, flag, options):
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: pytest.fail("unexpected provider setup"))
+    assert cli.main(["bench", "provider", "--provider", "fake:test", flag, *options]) == 2
+    assert "--provider-n" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("options", "expected"), [([], 10), (["-n", "2"], 2)])
+def test_capture_keeps_its_sample_count(monkeypatch, options, expected):
+    grab = Mock(return_value=Image.new("RGB", (8, 8)))
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: cli.Config())
+    monkeypatch.setattr(displays, "pick_display", lambda _: object())
+    monkeypatch.setattr(backends, "make_backend", lambda *_: SimpleNamespace(name="fake", grab=grab))
+    assert cli.main(["bench", *options]) == 0
+    assert grab.call_count == expected
+
+
+@pytest.mark.parametrize(("options", "expected"), [([], 10), (["--runs", "2"], 2)])
+def test_live_keeps_its_run_count(monkeypatch, options, expected):
+    run = AsyncMock(return_value=0)
+    monkeypatch.setattr(cli, "sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr(cli, "_config_from_args", lambda args: cli.Config())
+    monkeypatch.setattr(bench_live, "bench_live", run)
+    assert cli.main(["bench", "live", *options]) == 0
+    assert run.await_args.args[0].runs == expected
 
 
 @pytest.mark.parametrize("flag", ["--json", "--out-dir"])
