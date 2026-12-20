@@ -19,13 +19,26 @@ public enum L10n {
         String(format: t(key), arguments: args)
     }
 
-    /// "A", "A and B", "A, B and C", with the joining words in the app's
-    /// language ("和" / "et" / ...). `l10n.list.and` is a format with two %@.
-    public static func join(_ names: [String]) -> String {
+    /// Catalogs contain punctuation and conjunctions, not format strings.
+    /// English has no catalog, so these symbolic keys need explicit defaults.
+    static func listSeparator(in bundle: Bundle = .main) -> String {
+        let comma = bundle.localizedString(forKey: "l10n.list.separator", value: ",", table: nil)
+        return comma == "、" ? comma : comma + " "
+    }
+
+    public static func join(_ names: [String]) -> String { join(names, in: .main) }
+
+    static func join(_ names: [String], in bundle: Bundle) -> String {
         guard let last = names.last else { return "" }
         if names.count == 1 { return last }
-        let head = names.dropLast().joined(separator: t("l10n.list.separator"))
-        return String(format: t("l10n.list.and"), head, last)
+        let separator = listSeparator(in: bundle)
+        let head = names.dropLast().joined(separator: separator)
+        let word = bundle.localizedString(forKey: "l10n.list.and", value: "and", table: nil)
+        switch separator {
+        case "、": return head + word + last  // Chinese and Japanese
+        case "، ": return head + " " + word + last  // Arabic
+        default: return head + " " + word + " " + last
+        }
     }
 
     /// One of two wordings by count, for languages that inflect the noun

@@ -138,7 +138,7 @@ public struct ModelPicks: Equatable, Sendable {
         if let s = p.safetyPct { parts.append(s == 100 ? L10n.t("all safety checks passed") : L10n.f("%d%% of safety checks passed", s)) }
         if let ms = p.medianTaskMs { parts.append(L10n.f("%.1f s", ms / 1000)) }
         if let c = p.costUSDPerTask { parts.append(L10n.f("about $%.4f a task", c)) }
-        return parts.joined(separator: L10n.t("l10n.list.separator"))
+        return parts.joined(separator: L10n.listSeparator())
     }
 
     /// Up to three lines for a provider: best overall, best value and best

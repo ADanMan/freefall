@@ -365,7 +365,7 @@ public enum Disclosure {
         if recipients.isEmpty { return L10n.t("Stays on this Mac") }
         guard active else { return L10n.f("Shared with %@ when you ask", list(recipients)) }
         return L10n.f("%@ → %@", capture == .screen ? L10n.t("Screen") : app ?? "",
-                      recipients.joined(separator: L10n.t("l10n.list.separator")))
+                      recipients.joined(separator: L10n.listSeparator()))
     }
 
     /// The indicator sentence (tooltip, popover, Settings): what is sent, and

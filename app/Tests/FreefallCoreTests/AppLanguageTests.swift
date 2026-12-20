@@ -24,6 +24,22 @@ import Testing
         #expect(AppLanguage.option(for: "xx") == nil)
     }
 
+    @Test func translatedListsKeepEveryName() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        for language in AppLanguage.all where language.code != "en" {
+            let url = app.appendingPathComponent("Resources/locales/\(language.code).lproj")
+            let bundle = try #require(Bundle(url: url))
+            let word = bundle.localizedString(forKey: "l10n.list.and", value: nil, table: nil)
+            let names = ["OpenRouter", "Google", "OpenAI"]
+            for group in [Array(names.prefix(2)), names] {
+                let list = L10n.join(group, in: bundle)
+                #expect(group.allSatisfy { list.contains($0) })
+                #expect(list.contains(word) && !list.contains("l10n.list."))
+            }
+        }
+    }
+
     @Test func systemTagsMapToShippedLanguages() {
         #expect(AppLanguage.normalize("zh-Hans-CN") == "zh-Hans")
         #expect(AppLanguage.normalize("zh_CN") == "zh-Hans")
