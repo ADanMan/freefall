@@ -280,7 +280,7 @@ public enum BrainLaunch {
         let local = provider(named: "Local")
         let name = m.isEmpty ? local.defaultModel : m
         let size = name == local.defaultModel ? " " + L10n.t("(a 3.3 GB download)") : ""
-        return L10n.f("Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull %@ once in Terminal. Freefall never downloads it for you.", name) + size
+        return L10n.f("Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull %@ once in Terminal%@. Freefall never downloads it for you.", name, size)
     }
 
     /// "OpenRouter" + "google/gemini-3.1-flash-lite" -> "openrouter:google/gemini-3.1-flash-lite".

@@ -563,7 +563,7 @@
 "Not connected to the brain." = "未連線到大腦。";
 "Nothing downloads until you pick a model. You can continue without one and pick it later in Settings > Voice." = "在你選擇模型之前不會下載任何內容。你可以先不選繼續，稍後在「設定 > 語音」中選擇。";
 "Nothing to insert" = "沒有可插入的內容";
-"Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull %@ once in Terminal. Freefall never downloads it for you." = "本機 Ollama。免金鑰、不上雲。安裝 Ollama 後在終端機執行一次 ollama pull %@。Freefall 永遠不會替你下載。";
+"Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull %@ once in Terminal%@. Freefall never downloads it for you." = "本機 Ollama。免金鑰、不上雲。安裝 Ollama 後在終端機執行一次 ollama pull %@%@。Freefall 永遠不會替你下載。";
 "On this macOS, Accessibility for apps like Freefall is called %@. You can choose only the apps Freefall may control (Ask First or At Any Time) instead of Bypass System Protections." = "在此 macOS 中，像 Freefall 這類 App 的輔助使用稱為「%@」。你可以只選擇允許 Freefall 控制的 App（「先詢問」或「隨時」），而不是「繞過系統保護」。";
 "Open Freefall any time from its menu-bar icon, or open the app again from Finder." = "隨時可從選單列圖示開啟 Freefall，或從 Finder 再次開啟 App。";
 "Open System Settings for %@" = "開啟 %@ 的系統設定";

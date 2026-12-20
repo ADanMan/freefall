@@ -292,6 +292,8 @@
 "Notes for one app stay on this Mac: the model you picked runs here." = "Заметки для одного приложения остаются на этом Mac: выбранная модель работает здесь.";
 "Notes for one app go to %@ with requests while that app is the one Freefall works in or the one in front." = "Когда вы запрашиваете приложение, с которым работает Freefall или которое на переднем плане, заметки этого приложения уходят с запросом в %@.";
 "New since you last agreed: %@." = "Новые получатели с момента вашего последнего согласия — %@.";
+"(a 3.3 GB download)" = "(объём загрузки — 3,3 ГБ)";
+"Ollama on this Mac. No key, no cloud. Install Ollama, then run ollama pull %@ once in Terminal%@. Freefall never downloads it for you." = "Ollama работает на этом Mac без ключа и облачных сервисов. Установите Ollama и один раз выполните в Терминале команду ollama pull %@%@. Сам Freefall модель не скачивает.";
 "Private mode sends only the windows of one app you pick." = "В приватном режиме Freefall передаёт только содержимое окон одного выбранного вами приложения.";
 "Private: no app picked" = "Приватный: приложение не выбрано";
 "Stays on this Mac" = "На этом Mac";
