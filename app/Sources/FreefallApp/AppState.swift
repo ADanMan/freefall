@@ -140,11 +140,23 @@ final class AppState: ObservableObject {
     @Published var mode: InputMode {
         didSet {
             defaults.set(mode.rawValue, forKey: "mode")
-            if mode != oldValue, let active = session {
-                active.close()
+            // During local startup an Ask can be waiting before there is a session to close.
+            let launchingAsk = status == .connecting && !pendingText.isEmpty && forcedMode == nil
+            if mode != oldValue, session != nil || launchingAsk {
+                if session == nil {
+                    connectionAttempt = UUID()  // ignore the old launch completion
+                    brainNote = nil
+                }
+                session?.close()
                 session = nil
                 status = .off
                 cancelFirstLook("Stopped: the mode changed.")
+                if demo != .running, !pendingText.isEmpty {
+                    // A request for the old mode should wait for a new, explicit submission.
+                    let why = "The mode changed before the waiting request was sent."
+                    failPending(why)
+                    showProblem(why)
+                }
                 // Live sends no request that would reconnect: without a new
                 // session its open mic would stream to nothing.
                 if live { connect() }
@@ -1048,6 +1060,11 @@ final class AppState: ObservableObject {
         if let session, status == .connected, disclosureAccepted {
             session.sendText(t, replay: replay)  // also resumes input after a stop
         } else {
+            // The brain handles one request at a time. Keep a second submission in the Ask field.
+            guard pendingText.isEmpty else {
+                showProblem("A request is still waiting for the brain. Try again after it finishes.")
+                return
+            }
             // Sent once the session is up (the brain may take a few seconds to start).
             pendingText.append(PendingText(text: t, replay: replay))
             let typedHere = !replay && draft == text
