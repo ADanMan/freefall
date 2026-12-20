@@ -300,10 +300,12 @@ class LocalWhisper(OpenAITranscription):
             )
         try:
             payload = resp.json()
+            if isinstance(payload, dict) and isinstance(text := payload.get("text"), str):
+                # JSON accepts lone surrogates that cannot be stored in a task title.
+                text.encode("utf-8")
+                return text.strip()
         except ValueError:
-            payload = None
-        if isinstance(payload, dict) and isinstance(text := payload.get("text"), str):
-            return text.strip()
+            pass
         raise LocalSpeechError("Local Whisper answer unreadable.", "Local Whisper returned an unreadable answer.")
 
 

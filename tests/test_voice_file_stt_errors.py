@@ -9,6 +9,7 @@ answers come from an httpx mock transport, "no server" from a closed port.
 """
 
 import array
+import json
 import math
 import socket
 from unittest.mock import patch
@@ -120,6 +121,8 @@ def test_a_200_transcript_runs_the_task(tmp_path, monkeypatch, capsys):
     "text, exit_code, expected",
     [
         pytest.param(False, 3, "speech-to-text failed:", id="malformed"),
+        pytest.param("Open a new tab \ud800.", 3, "speech-to-text failed:", id="lone-surrogate"),
+        pytest.param("Open a new tab 🙂.", 0, "task: Open a new tab 🙂.", id="surrogate-pair"),
         pytest.param("  ", 1, "no utterance addressed", id="blank"),
         pytest.param("Open a new tab.", 0, "task: Open a new tab.", id="valid"),
     ],
@@ -129,7 +132,8 @@ def test_local_whisper_final_reply_exit_code(tmp_path, monkeypatch, capsys, pcm,
 
     def respond(request):
         calls.append(request.url.path)
-        return httpx.Response(200, json={"text": text})
+        # Escape non-ASCII so even a lone surrogate reaches the JSON decoder.
+        return httpx.Response(200, content=json.dumps({"text": text}).encode("ascii"))
 
     def local_client(_):
         return httpx.AsyncClient(transport=httpx.MockTransport(respond))
@@ -142,6 +146,8 @@ def test_local_whisper_final_reply_exit_code(tmp_path, monkeypatch, capsys, pcm,
     assert calls == ["/v1/audio/transcriptions"]
     assert code == exit_code, out
     assert expected in out
+    if exit_code == 3:
+        assert "voice intent:" not in out and "voice final:" not in out
 
 
 @pytest.mark.parametrize(

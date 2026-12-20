@@ -378,6 +378,7 @@ def test_redirect_message_does_not_claim_nothing_was_sent(offline, monkeypatch):
         b'{"text": false}',
         b'{"text": 0}',
         b'{"text": []}',
+        rb'{"text": "private \udc00"}',
     ],
 )
 def test_unreadable_local_answer_is_a_plain_user_message(offline, monkeypatch, raw):
