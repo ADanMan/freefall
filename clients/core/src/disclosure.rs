@@ -128,9 +128,10 @@ pub fn recipient(spec: &str, base_url: &dyn Fn(&str) -> Option<String>) -> Optio
         return Some(vendor); // unknown here: say what the brain said
     };
     match model_company(rest) {
-        Some(routed) if routed != company => {
-            Some(i18n::tf("disclosure.routed", &[("company", company), ("routed", routed)]))
-        }
+        Some(routed) if routed != company => Some(i18n::tf(
+            "disclosure.routed",
+            &[("company", company), ("routed", routed)],
+        )),
         _ => Some(company.into()),
     }
 }
@@ -216,7 +217,7 @@ pub fn line(created: &SessionCreated, base_url: &dyn Fn(&str) -> Option<String>)
     let parts: Vec<String> = to
         .iter()
         .map(|(n, js)| {
-            let jobs: Vec<String> = js.iter().map(|job| job_label(*job)).collect();
+            let jobs: Vec<String> = js.iter().map(|job| job_label(job)).collect();
             i18n::tf("disclosure.item", &[("name", n), ("jobs", &jobs.join(", "))])
         })
         .collect();

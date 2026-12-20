@@ -152,9 +152,7 @@ pub fn t(key: &str) -> String {
             .and_then(|v| v.as_str())
             .map(str::to_string)
     };
-    lookup(lang)
-        .or_else(|| lookup("en"))
-        .unwrap_or_else(|| key.to_string())
+    lookup(lang).or_else(|| lookup("en")).unwrap_or_else(|| key.to_string())
 }
 
 /// [`t`] with `{name}` placeholders filled from `args`.

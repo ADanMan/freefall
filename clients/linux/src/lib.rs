@@ -435,7 +435,10 @@ mod tests {
         // "usage:", and is still found as a whole line.
         let ru_usage = "использование: --fake [--brain URL]";
         assert!(shows_usage(ru_usage, ru_usage));
-        assert!(shows_usage(&format!("неизвестный аргумент --nope\n{ru_usage}"), ru_usage));
+        assert!(shows_usage(
+            &format!("неизвестный аргумент --nope\n{ru_usage}"),
+            ru_usage
+        ));
         assert!(!shows_usage("неизвестный аргумент --nope", ru_usage));
         assert!(!shows_usage(ru_usage, "usage: --fake [--brain URL]"));
     }
