@@ -7,7 +7,9 @@ import os
 import re
 import subprocess
 import tomllib
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -111,6 +113,59 @@ def test_install_downloads_when_an_optional_local_copy_cannot_be_read(files, tmp
     assert local_speech.installed(SPEC)
     assert [url.rsplit("/", 1)[-1] for url in seen] == ["a.onnx"]
     assert not list(local_speech.model_dir(SPEC).glob("*.part"))
+
+
+@pytest.fixture
+def interrupted_speech_copy(files, tmp_path, monkeypatch):
+    source = tmp_path / "first"
+    weights = source / "tiny/onnx/a.onnx"
+    weights.parent.mkdir(parents=True)
+    weights.write_bytes(files["a.onnx"])
+    (source / "tiny/vocab.txt").write_bytes(files["vocab.txt"])
+    old_open = Path.open
+    reads = []
+    chunk_size = 1024
+
+    @contextmanager
+    def interrupted_read():
+        with old_open(weights, "rb") as file:
+
+            def read(size):
+                reads.append(size)
+                if len(reads) == 1:
+                    return file.read(size)
+                assert list(local_speech.model_dir(SPEC).glob("*.part"))
+                raise OSError("speech copy stopped partway through")
+
+            yield SimpleNamespace(read=read)
+
+    def open_path(path, *args, **kwargs):
+        return interrupted_read() if path == weights else old_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(local_speech, "CHUNK", chunk_size)
+    monkeypatch.setattr(Path, "open", open_path)
+    return source, reads
+
+
+@pytest.mark.parametrize("use_second_copy", [True, False])
+def test_install_retries_after_a_partial_local_copy(files, tmp_path, interrupted_speech_copy, use_second_copy):
+    source, reads = interrupted_speech_copy
+    copies = [source]
+    if use_second_copy:
+        other = tmp_path / "second"
+        other_weights = other / "tiny/onnx/a.onnx"
+        other_weights.parent.mkdir(parents=True)
+        other_weights.write_bytes(files["a.onnx"])
+        copies.append(other)
+
+    seen = []
+    with web(files if not use_second_copy else {}, seen) as client:
+        folder = local_speech.install(SPEC, copies=copies, http=client)
+
+    assert reads == [1024, 1024]
+    assert [url.rsplit("/", 1)[-1] for url in seen] == ([] if use_second_copy else ["a.onnx"])
+    assert {path.name: path.read_bytes() for path in folder.iterdir()} == files
+    assert local_speech.installed(SPEC)
 
 
 def test_speech_model_command(files, monkeypatch, capsys):
