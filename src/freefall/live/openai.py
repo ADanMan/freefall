@@ -190,7 +190,10 @@ class OpenAIRealtimeBackend:
 
     async def events(self) -> AsyncIterator[LiveEvent]:
         cancelled_responses: set[str] = set()
-        recent_cancellations: deque[tuple[str, str]] = deque(maxlen=64)
+        # Completed replies must not age out the cancellation replay window.
+        recent_done: dict[str, deque[tuple[str, str]]] = {
+            status: deque(maxlen=64) for status in ("cancelled", "completed")
+        }
         output_events = (*self.text_delta_events, *self.audio_delta_events, self.function_call_event)
         while True:
             try:
@@ -230,16 +233,24 @@ class OpenAIRealtimeBackend:
                 yield LiveEvent("tool_call", call_id=ev.get("call_id", ""), name=ev.get("name", ""), args=args)
             elif kind == "response.done":
                 resp = ev.get("response") or {}
-                if resp.get("status") == "cancelled":
-                    response_id = resp.get("id")
+                status = resp.get("status")
+                response_id = resp.get("id")
+                event_id = ev.get("event_id")
+                if (
+                    isinstance(status, str)
+                    and status in recent_done
+                    and isinstance(response_id, str)
+                    and response_id
+                    and isinstance(event_id, str)
+                    and event_id
+                ):
+                    key = (response_id, event_id)
+                    seen = recent_done[status]
+                    if key in seen:
+                        continue
+                    seen.append(key)
+                if status == "cancelled":
                     if isinstance(response_id, str) and response_id:
-                        # A replay can interrupt the next reply and count usage twice.
-                        event_id = ev.get("event_id")
-                        if isinstance(event_id, str) and event_id:
-                            key = (response_id, event_id)
-                            if key in recent_cancellations:
-                                continue
-                            recent_cancellations.append(key)
                         cancelled_responses.add(response_id)
                     yield LiveEvent("interrupted")
                 if resp.get("usage"):
